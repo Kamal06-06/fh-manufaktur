@@ -334,6 +334,10 @@ function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
   if(S.src==='other')L.push(`<div class="chk warn"><i>!</i><span>Öl eines anderen Lieferanten${S.supplier?' ('+esc(S.supplier)+')':''} – IFRA, SDB und Allergenerklärung vom Kunden anfordern.</span></div>`);
   if(S.src==='unk')L.push(`<div class="chk warn"><i>!</i><span>Duftöl noch offen – mit dem Kunden auswählen.</span></div>`);
   if(S.pctNote&&!p.oilPct)L.push(`<div class="chk warn"><i>!</i><span>Ölanteil laut Kunde: ${esc(S.pctNote)}</span></div>`);
+  const F=p.custFiles||{},FK={logo:'Logo',foto:'Flaschenfoto',ifra:'IFRA',sds:'SDB',allergen:'Allergene',sonstiges:'Sonstiges'};const fl=Object.keys(F).filter(k=>F[k]&&F[k].length);
+  if(fl.length)L.push(`<div class="chk ok"><i>✓</i><span>Vom Kunden hochgeladen: ${fl.map(k=>F[k].map(x=>`<a href="https://drive.google.com/file/d/${esc(x.id)}/view" target="_blank" rel="noopener">${esc(FK[k]||k)}: ${esc(x.name)}</a>`).join(', ')).join(' · ')}</span></div>`);
+  else L.push(`<div class="chk warn"><i>!</i><span>Noch keine Dateien vom Kunden (Logo, Flaschenfoto${S.src==='other'?', Zertifikate':''}).</span></div>`);
+  if((p.kunde||{}).euLogin)L.push(`<div class="chk ok"><i>✓</i><span>EU Login des Kunden: ${esc(p.kunde.euLogin)}</span></div>`);
   return`<div style="display:grid;gap:6px;margin-top:10px">${L.join('')}</div>`}
 /* ---------- Aufträge aus dem Shop (Registrierungsservice, SKU SRV-CPNP-1) ---------- */
 const SHOP_SKU='SRV-CPNP-1';
