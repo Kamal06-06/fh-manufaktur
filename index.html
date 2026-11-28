@@ -213,7 +213,8 @@ const DEFAULT_SETTINGS={company:'Fragrance Hub Germany',street:'Am Alten Kirchpl
   alcohol:{name:'Alcohol denat. 96 % vol',ethanolWW:94.933,denats:[{name:'tert-Butanol',cas:'75-65-0',pct:0.103},{name:'Denatoniumbenzoat',cas:'3734-33-6',pct:0.001}]}};
 const SET_KEYS=Object.keys(DEFAULT_SETTINGS);
 const STATUS={entwurf:{t:'Entwurf',c:'warn'},bewerter:{t:'Beim Sicherheitsbewerter',c:'warn'},bewertet:{t:'Bewertung liegt vor',c:'ok'},registriert:{t:'In CPNP registriert',c:'ok'}};
-const TYPES=['Eau de Parfum','Extrait de Parfum','Eau de Toilette','Eau de Cologne'];
+const TYPES=['Eau de Parfum','Extrait de Parfum','Eau de Toilette','Eau de Cologne','Roll-on','Body Mist','Haarparfum'];
+const ROLL=p=>/roll/i.test(String(p.typ||''));
 const DECL=0.001; // Leave-on: Allergene > 0,001 % deklarieren (VO 1223/2009 Anhang III)
 const state={settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),products:[],codes:null,codesErr:'',pickQ:'',drive:{},busy:{},pending:{},db:null,newCust:null};
 
@@ -321,9 +322,60 @@ function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).
   return `<div class="card"><div class="head"><div><h2>Fertigparfum für Kunden</h2><p class="hint">Kundendaten eingeben, Duftöl wählen (Zertifikate werden automatisch gelesen), Spezifikation an den Sicherheitsbewerter senden, Bewertung ablegen, in CPNP melden.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="cursor:pointer">${state.busy.bulk?esc(state.busy.bulk):'Bewertungen hochladen (ZIP/PDF)'}<input type="file" id="bulkUp" accept=".zip,.pdf,application/zip,application/pdf" multiple hidden></label><button class="btn primary" type="button" id="hNew">+ Neues Produkt</button></div></div>
    ${state.bulkRes?`<div class="box" style="margin-top:10px"><h3>Ergebnis des Uploads</h3>${state.bulkRes.map(r=>`<div class="chk ${r.lvl}"><i>${r.lvl==='ok'?'✓':r.lvl==='bad'?'✕':'!'}</i><span>${esc(r.t)}</span></div>`).join('')}<button class="btn sm" type="button" id="bulkClose">Schließen</button></div>`:''}
    <div class="kpis"><div class="kpi"><small>Entwurf</small><b>${n('entwurf')}</b></div><div class="kpi"><small>Beim Bewerter</small><b>${n('bewerter')}</b></div><div class="kpi"><small>Bewertet / registriert</small><b>${n('bewertet')} / ${n('registriert')}</b></div></div></div>
+  ${viewShop()}
   ${P.length>4?`<label class="f" for="hq"><span>Suchen</span><input id="hq" value="${esc(state.q||'')}" placeholder="Produktnummer, Name, Kunde, Duftöl"></label>`:''}
   ${groupView(list)}`}
-function bindHome(){$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
+function bindHome(){bindShop();$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
+
+
+function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
+  L.push(`<div class="chk ok"><i>✓</i><span>Aus Shop-Bestellung ${esc(S.order)} – bezahlt über den Shop${S.euLogin?' · EU Login: '+esc(S.euLogin):''}</span></div>`);
+  if(S.certsMissing)L.push(`<div class="chk warn"><i>!</i><span>Für dieses Öl liegen noch keine Zertifikate vor – beim Werk anfordern.</span></div>`);
+  if(S.src==='other')L.push(`<div class="chk warn"><i>!</i><span>Öl eines anderen Lieferanten${S.supplier?' ('+esc(S.supplier)+')':''} – IFRA, SDB und Allergenerklärung vom Kunden anfordern.</span></div>`);
+  if(S.src==='unk')L.push(`<div class="chk warn"><i>!</i><span>Duftöl noch offen – mit dem Kunden auswählen.</span></div>`);
+  if(S.pctNote&&!p.oilPct)L.push(`<div class="chk warn"><i>!</i><span>Ölanteil laut Kunde: ${esc(S.pctNote)}</span></div>`);
+  return`<div style="display:grid;gap:6px;margin-top:10px">${L.join('')}</div>`}
+/* ---------- Aufträge aus dem Shop (Registrierungsservice, SKU SRV-CPNP-1) ---------- */
+const SHOP_SKU='SRV-CPNP-1';
+async function loadShop(){state.shop=state.shop||{rows:null,err:'',busy:''};
+  try{const q=`{orders(first:30,reverse:true,sortKey:CREATED_AT,query:"sku:${SHOP_SKU}"){nodes{id name createdAt displayFinancialStatus email phone customer{email phone}
+    lineItems(first:20){nodes{sku quantity customAttributes{key value}}}}}}`;
+    const r=await FH.call('shopify',{query:q},2);const nodes=((r&&r.data&&r.data.orders)||{}).nodes||[];
+    state.shop.rows=nodes.map(o=>{const li=(o.lineItems.nodes||[]).find(l=>l.sku===SHOP_SKU);if(!li)return null;const a={};(li.customAttributes||[]).forEach(x=>a[x.key]=x.value);
+      const prods=Object.keys(a).filter(k=>/^Produkt \d+$/.test(k)).sort((x,y)=>parseInt(x.slice(8))-parseInt(y.slice(8))).map(k=>a[k]);
+      return{id:o.id,name:o.name,at:o.createdAt,paid:o.displayFinancialStatus==='PAID',status:o.displayFinancialStatus,email:o.email||(o.customer||{}).email||'',phone:a.Telefon||o.phone||(o.customer||{}).phone||'',a,prods,qty:li.quantity}}).filter(Boolean);
+    state.shop.err=''}catch(e){state.shop.err=e.message||String(e)}if(view().v==='home')render()}
+const shopDone=o=>state.products.some(p=>p.shop&&p.shop.orderId===o.id);
+function parseShopLine(t){const parts=String(t||'').split(' · ').map(x=>x.trim());const r={name:parts[0]||'',typ:parts[1]||'Eau de Parfum',oil:'',code:'',q:'',missing:false,pct:'',sizes:'',src:'unk',sup:''};
+  parts.slice(2).forEach(x=>{let m;
+    if(m=x.match(/^Duftöl: noch offen/))r.src='unk';
+    else if(m=x.match(/^Duftöl: (.*) \(Lieferant: (.*)\)$/)){r.src='other';r.oil=m[1];r.sup=m[2]==='—'?'':m[2]}
+    else if(m=x.match(/^Duftöl: (.*) \(([^,()]+)(?:, ([^()]+))?\)( \[Zertifikate anfordern\])?$/)){r.src='fh';r.oil=m[1];r.q=m[2];r.code=m[3]||'';r.missing=!!m[4]}
+    else if(m=x.match(/^Ölanteil: (.*)$/)){const v=m[1];r.pct=/^[\d.,]+ ?%$/.test(v)?v.replace(/ ?%/,'').replace(',','.'):'';r.pctNote=v}
+    else if(m=x.match(/^Größen: (.*)$/))r.sizes=m[1].split(',').map(s=>s.trim()).filter(Boolean).join(' / ')});
+  if(!TYPES.includes(r.typ))r.typ='Eau de Parfum';return r}
+async function importShop(o){if(!state.db)return;state.shop.busy=o.id;render();
+  try{if(!state.codes)await loadCodes();const A=o.a||{};const adr=String(A.Adresse||'');const ci=adr.lastIndexOf(', ');
+    const firma=String(A.Firma||'').trim();const old=customers().find(c=>c.firma.toLowerCase()===firma.toLowerCase());
+    let kz=old?old.kuerzel:suggestKz(firma);if(!old){let base=kz,i=2;while(customers().some(c=>c.kuerzel===kz))kz=(base.slice(0,4)+i++).toUpperCase()}
+    const kunde=old?{...old}:{firma,strasse:ci>0?adr.slice(0,ci):adr,ort:ci>0?adr.slice(ci+2):'',land:A.Land||'',telefon:o.phone||'',email:o.email||'',kuerzel:kz,ust:A['USt-IdNr.']||''};
+    delete kunde.at;delete kunde.n;
+    const used=new Set();const next=()=>{let c=nextCode(kz);let n=parseInt(c.split('-').pop(),10);while(used.has(c)){n++;c=`${kz}-${String(n).padStart(3,'0')}`}used.add(c);return c};
+    for(let i=0;i<o.prods.length;i++){const L=parseShopLine(o.prods[i]);const b=blank();b.kunde={...b.kunde,...kunde};b.code=next();b.doc.first=deDate();
+      Object.assign(b,{name:L.name,typ:L.typ,marke:(A.Marke&&A.Marke!=='—')?A.Marke:'',mengen:L.sizes||b.mengen,oilPct:L.pct});
+      if(L.src==='fh'){const C=state.codes||[],pq=/premium|exklusiv/i.test(L.q)&&L.code?L.code.replace(/-(PQ-)?SH$/i,'-PQ-SH'):'';const x=(pq&&C.find(c=>c.code===pq))||C.find(c=>c.code===L.code)||C.find(c=>c.name.toLowerCase()===L.oil.toLowerCase());
+        b.oilName=L.oil+(L.q&&L.q!=='Standard'?' ('+L.q+')':'');b.oilCode=x?x.code:L.code;b.factoryCode=x?x.fc:''}
+      b.shop={orderId:o.id,order:o.name,line:o.prods[i],src:L.src,quality:L.q,supplier:L.sup,certsMissing:L.missing,pctNote:L.pctNote||'',lang:A._lang||'',gewerbe:A.Gewerbe||'',euLogin:A['EU Login']||'',at:Date.now()};
+      await state.db.collection('products').add(b)}
+    toast(`${o.name}: ${o.prods.length} Produkt(e) übernommen`)}catch(e){toast('Übernahme fehlgeschlagen: '+(e.message||e))}finally{state.shop.busy='';render()}}
+function viewShop(){const S=state.shop;if(!S)return'';if(S.err)return`<div class="card"><h2>Aufträge aus dem Shop</h2><div class="chk warn"><i>!</i><span>${esc(S.err)}</span></div><button class="btn sm" type="button" id="shopRe">Erneut laden</button></div>`;
+  if(!S.rows)return'';const open=S.rows.filter(o=>!shopDone(o));if(!open.length)return'';
+  return`<div class="card" style="border-left:5px solid var(--gold,#a8873a)"><h2>Neue Aufträge aus dem Shop</h2><p class="hint">Registrierungsservice – bezahlte Bestellungen werden mit einem Klick als Kunde und Produkte angelegt.</p><div style="display:grid;gap:8px">
+   ${open.map(o=>{const A=o.a;return`<div class="box"><div class="head"><div><b>${esc(o.name)} · ${esc(A.Firma||'—')}</b><p class="hint">${o.prods.length} Produkt(e) · ${esc(A.Land||'')} · Gewerbe: ${esc(A.Gewerbe||'—')} · EU Login: ${esc(A['EU Login']||'—')}${A.Marke&&A.Marke!=='—'?' · Marke '+esc(A.Marke):''}</p></div>
+     <span class="pill ${o.paid?'ok':'warn'}">${o.paid?'bezahlt':'Zahlung offen'}</span></div>
+     <div class="hint" style="margin:6px 0 8px">${o.prods.map(t=>esc(t)).join('<br>')}</div>
+     <button class="btn ${o.paid?'primary':''} sm" type="button" data-shopimp="${esc(o.id)}" ${S.busy?'disabled':''}>${S.busy===o.id?'Wird angelegt…':(o.paid?'Übernehmen':'Trotzdem übernehmen')}</button></div>`}).join('')}</div></div>`}
+function bindShop(){const r=$('#shopRe');if(r)r.onclick=()=>{state.shop.err='';loadShop()};document.querySelectorAll('[data-shopimp]').forEach(b=>b.onclick=()=>{const o=state.shop.rows.find(x=>x.id===b.dataset.shopimp);if(o)importShop(o)})}
 
 /* ---------- Neues Produkt: Kunde wählen oder anlegen ---------- */
 function viewNew(){const C=customers();const N=state.newCust||(state.newCust={firma:'',strasse:'',ort:'',land:'Deutschland',telefon:'',email:'',kuerzel:''});
@@ -352,7 +404,7 @@ function stepDone(p,c,L,k){const bad=L.filter(x=>x.lvl==='bad'&&x.step===k).leng
 function viewProduct(p,c,L){const s=STATUS[p.status]||STATUS.entwurf;
   const sub={kunde:`${esc((p.kunde||{}).firma||'—')} · ${esc(p.name||'ohne Namen')}`,oel:p.oilName?`${esc(p.oilName)} · ${esc(oilRef(p))}`:'noch kein Duftöl',rezeptur:c.oil!==null?`${fmt(c.oil,1)} % Öl · ${fmt(c.alcDen,1)} % Alkohol`:'Ölanteil fehlt',
     senden:p.sent?`gesendet am ${deDate(p.sent.at)} (Rev. ${esc(p.sent.rev||'1')})`:'noch nicht gesendet',bewertung:p.cpsr&&p.cpsr.fileId?`abgelegt am ${deDate(p.cpsr.at)}`:'noch keine Bewertung',cpnp:p.cpnp&&p.cpnp.nr?`Nr. ${esc(p.cpnp.nr)}`:(p.cpsr&&p.cpsr.fileId?'bereit zur Meldung':'erst nach der Bewertung')};
-  return `<div class="card"><div class="head"><div><h2>${esc(p.code)} · ${esc(p.name||'ohne Namen')}</h2><p class="hint">${p.marke?'Marke '+esc(p.marke)+' · ':''}${esc((p.kunde||{}).firma||'')} · ${esc(p.typ)}</p></div><span class="pill ${s.c}">${s.t}</span></div></div>
+  return `<div class="card"><div class="head"><div><h2>${esc(p.code)} · ${esc(p.name||'ohne Namen')}</h2><p class="hint">${p.marke?'Marke '+esc(p.marke)+' · ':''}${esc((p.kunde||{}).firma||'')} · ${esc(p.typ)}</p></div><span class="pill ${s.c}">${s.t}</span></div>${shopNote(p)}</div>
   <div class="home">${STEPS.map((x,i)=>{const d=stepDone(p,c,L,x.k);const lock=(x.k==='cpnp'&&!(p.cpsr&&p.cpsr.fileId));return `<button class="tile ${d?'done':''}" type="button" data-step="${x.k}" ${lock?'disabled':''}><span class="ic">${d?'✓':i+1}</span><span class="tt"><b>${x.t}</b><span>${sub[x.k]}</span></span></button>`}).join('')}</div>
   <div id="delZone"><button class="btn danger sm" type="button" id="btnDel">Produkt löschen</button></div>`}
 function bindProduct(p){document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step,{id:p.id}));
@@ -474,7 +526,7 @@ function paneBewertung(p){const busy=state.busy[p.id+'cpsr'];const f=p.cpsr||{};
 
 /* 6 – CPNP */
 function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
-  const rows=[['Marke (Handelsname)',p.marke||K.firma],['Produktname',p.name],['Vollständiger Name (Marke + Produkt)',[p.marke||K.firma,p.name].filter(Boolean).join(' ')],['Produktart',`${p.typ} (Spray)`],['Kategorie (im Portal wählen)','Parfums → hydroalkoholische Parfums'],['Physikalische Form','Flüssigkeit'],['Verpackung',`Glasflakon mit Sprühpumpe, ${p.mengen}`],
+  const rows=[['Marke (Handelsname)',p.marke||K.firma],['Produktname',p.name],['Vollständiger Name (Marke + Produkt)',[p.marke||K.firma,p.name].filter(Boolean).join(' ')],['Produktart',`${p.typ} (${ROLL(p)?'Roll-on':'Spray'})`],['Kategorie (im Portal wählen)','Parfums → hydroalkoholische Parfums'],['Physikalische Form','Flüssigkeit'],['Verpackung',`Glasflakon mit ${ROLL(p)?'Roll-on-Kugel':'Sprühpumpe'}, ${p.mengen}`],
    ['Verantwortliche Person',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],['Herstellungsland','Deutschland'],['Hersteller',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],
    ['Rezeptur (% w/w)',c.inci.map(x=>`${x.n} ${fmt(x.v,2)} %`).join('; ')],['Nanomaterialien','Nein'],['INCI-Liste (Etikett)',c.label.join(', ')],
    ['Sicherheitsbewertung',`${(p.cpsr||{}).fileName||'—'}${(p.cpsr||{}).datum?', '+p.cpsr.datum:''}`]];
@@ -618,7 +670,7 @@ async function pdfSpec(p,quiet,noDl){if(!window.jspdf){toast('PDF-Bibliothek nic
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...D.ink);doc.text('PRODUCT SPECIFICATION',M,D.y+6);
   doc.autoTable({startY:D.y,margin:{left:118,right:M},theme:'grid',body:[['Document Code',s.docCode||'FR.SPC.01'],['First Release Date',p.doc.first||deDate()],['Revision Date',p.doc.rev||p.doc.first||deDate()],['Revision Number',p.doc.revNo||'1']].map(r=>r.map(pdfSafe)),styles:{font:'helvetica',fontSize:8,cellPadding:1.2,textColor:D.ink,lineColor:[220,213,200],lineWidth:.2},columnStyles:{0:{fontStyle:'bold',fillColor:[243,233,207]}}});
   D.y=doc.lastAutoTable.finalY+4;cust.forEach((t,i)=>{doc.setFont('helvetica',i?'normal':'bold');doc.setFontSize(9);doc.text(pdfSafe(t),210-M,D.y,{align:'right'});D.y+=4.2});D.y+=3;
-  D.H1('Product info');D.KV([['Brand',p.marke||K.firma],['Product name',pn],['Product code',p.code],['Product type',`${p.typ} (hydroalcoholic fine fragrance, spray)`],['Responsible person',cust.join(', ')]]);
+  D.H1('Product info');D.KV([['Brand',p.marke||K.firma],['Product name',pn],['Product code',p.code],['Product type',`${p.typ} (hydroalcoholic fine fragrance, ${ROLL(p)?'roll-on':'spray'})`],['Responsible person',cust.join(', ')]]);
   D.H1('Product description');D.P(`"${pn}" by ${p.marke||K.firma} is an ${p.typ} with a complex composition${p.duft?` of ${p.duft} notes`:''}.`);
   D.H1('Ingredients (formula, % w/w)');const ethWW=num(A.ethanolWW);
   D.TB(['Raw material','% w/w'],[[`Alcohol denat. (${A.name||'Ethanol'}${ethWW!==null?`, ethanol ${nf(ethWW,1)} % w/w`:''}${(A.denats||[]).length?', denatured with '+A.denats.map(x=>x.name).filter(Boolean).join(' + '):''})`,nf(c.alc,2)+' %'],[`Fragrance oil ${oilRef(p)}`,nf(c.oil,2)+' %'],['Total','100.00 %']],{1:{halign:'right',cellWidth:30}});
@@ -627,9 +679,9 @@ async function pdfSpec(p,quiet,noDl){if(!window.jspdf){toast('PDF-Bibliothek nic
   D.TB(['Substance','CAS','% in raw material','% in final product','Declaration'],c.al.map(a=>[a.name,a.cas,nf(a.pin,3),nf(a.prod,4),a.decl?'Declared':'Not declared']),{2:{halign:'right'},3:{halign:'right'},4:{cellWidth:24}});
   D.P(`% in final product = % in raw material x ${nf(c.oil,2)} / 100. Values from the SDS and allergen declaration of the fragrance oil${p.allergen.date?' ('+p.allergen.date+')':''}.`,{size:8,muted:1});
   D.P('Allergens above 0.001 % in the finished leave-on product are declared on the label (Regulation (EC) No 1223/2009, Annex III; Regulation (EU) 2023/1545).',{size:8,muted:1});
-  D.H1('Physical characteristics');D.KV([['Packaging',`${p.mengen} glass bottle with spray pump`],['Colour',p.farbe||'—'],['Form','Liquid'],['Appearance',p.sds.appearance||'Clear liquid'],['Odour','Characteristic'],['pH value','Not applicable (hydroalcoholic product)'],['Flammability',c.eth!==null&&c.eth>=50?'Highly flammable':'Flammable']]);
+  D.H1('Physical characteristics');D.KV([['Packaging',`${p.mengen} glass bottle with ${ROLL(p)?'roll-on ball':'spray pump'}`],['Colour',p.farbe||'—'],['Form','Liquid'],['Appearance',p.sds.appearance||'Clear liquid'],['Odour','Characteristic'],['pH value','Not applicable (hydroalcoholic product)'],['Flammability',c.eth!==null&&c.eth>=50?'Highly flammable':'Flammable']]);
   D.H1('Chemical characteristics');D.P('See safety data sheets of the raw materials (fragrance oil and alcohol).');
-  D.H1('Primary and secondary packaging');D.KV([['Glass bottle',`Supplier: ${s.company}; fill volume ${p.mengen}; soda-lime glass (SiO2, Na2O, CaO)`],['Spray pump and cap',`Supplier: ${s.company}${p.pumpe?'; model '+p.pumpe:''}; sealing materials PE/PP/silicone`],['Conformity','Bottle and spray pump are made of materials suitable for cosmetics. No interaction or migration into the product is known.']]);
+  D.H1('Primary and secondary packaging');D.KV([['Glass bottle',`Supplier: ${s.company}; fill volume ${p.mengen}; soda-lime glass (SiO2, Na2O, CaO)`],[ROLL(p)?'Roll-on ball and cap':'Spray pump and cap',`Supplier: ${s.company}${p.pumpe?'; model '+p.pumpe:''}; sealing materials PE/PP/silicone`],['Conformity','Bottle and spray pump are made of materials suitable for cosmetics. No interaction or migration into the product is known.']]);
   D.H1('Microbiological quality and preservation');D.P(c.eth!==null&&c.eth>=20?`Ethanol content ${nf(c.eth,1)} % w/w (above 20 %): the product is of low microbiological risk. A preservative efficacy test (challenge test) according to ISO 29621 is not required.`:'Ethanol content below 20 %: microbiological risk to be assessed.');
   D.H1('Shelf life and storage');D.P(p.stabil?'The finished product shows stable odour, density and colour at room temperature and under accelerated ageing (40 °C, 3 months).':'Stability testing at room temperature and under accelerated ageing (40 °C, 3 months) is in progress. The shelf life is based on the stability of the raw materials and the high ethanol content.');
   D.KV([['Date of minimum durability',`${c.mhd} months`],['Period after opening (PAO)',`${c.pao} months (${c.pao}M)`],['Storage','Tightly closed, at max. 25 °C, away from heat, flames and direct sunlight']]);
@@ -783,6 +835,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
   if(!await FH.login())return;
   const db=FH.db;state.db=db;render();
   db.doc('config/settings').onSnapshot(sn=>{if(sn.exists){const d=sn.data()||{};const o=JSON.parse(JSON.stringify(DEFAULT_SETTINGS));SET_KEYS.forEach(k=>{if(d[k]!==undefined&&d[k]!=='')o[k]=k==='alcohol'?{name:d.alcohol.name??o.alcohol.name,ethanolWW:d.alcohol.ethanolWW??o.alcohol.ethanolWW,denats:(d.alcohol.denats||o.alcohol.denats).map(x=>({name:x.name||'',cas:x.cas||'',pct:x.pct??''}))}:d[k]});state.settings=o;if(view().v!=='einst')render()}});
+  loadShop();setInterval(()=>{if(document.visibilityState==='visible')loadShop()},120000);
   db.collection('products').onSnapshot(qs=>{const local={};state.products.forEach(p=>local[p.id]=p);
     state.products=qs.docs.map(d=>({id:d.id,data:d.data()})).filter(x=>x.data&&x.data.kind==='cpsr').map(x=>state.pending[x.id]&&local[x.id]?local[x.id]:{...merge(blank(),x.data),id:x.id}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     const ae=document.activeElement;const typing=ae&&$('#view').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName);if(!typing)render()},e=>toast('Speicherfehler: '+e.code));
