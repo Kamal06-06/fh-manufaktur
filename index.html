@@ -466,7 +466,7 @@ function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
    ['Verantwortliche Person',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],['Herstellungsland','Deutschland'],['Hersteller',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],
    ['Rezeptur (% w/w)',c.inci.map(x=>`${x.n} ${fmt(x.v,2)} %`).join('; ')],['Nanomaterialien','Nein'],['INCI-Liste (Etikett)',c.label.join(', ')],
    ['Sicherheitsbewertung',`${(p.cpsr||{}).fileName||'—'}${(p.cpsr||{}).datum?', '+p.cpsr.datum:''}`]];
-  return `<div><h2>CPNP-Meldung</h2><p class="hint">Im CPNP-Portal mit dem EU-Login des Kunden anmelden und die Felder kopieren. Etikett und Verpackung im Portal als Bild hochladen.</p></div>
+  return `<div><h2>CPNP-Meldung</h2><p class="hint">Im CPNP-Portal mit dem EU-Login des Kunden anmelden und die Felder kopieren. Etikett und Verpackung im Portal als Bild hochladen.</p><button class="btn primary" type="button" id="lblPdf" style="margin-top:8px">Etikett erstellen (PDF für CPNP und Druck)</button></div>
   ${rows.map((r,i)=>`<div class="docrow"><div><p>${esc(r[0])}</p><b id="cp${i}" style="font-size:14px;display:block">${esc(r[1])}</b></div><button class="btn sm" type="button" data-copy="cp${i}">Kopieren</button></div>`).join('')}
   <div class="fields">${field('cpnp.nr','CPNP-Referenznummer nach der Meldung',{req:1})}</div>
   ${p.cpnp&&p.cpnp.nr?`<div class="chk ok"><i>✓</i><span>Registriert${p.cpnp.at?' am '+deDate(p.cpnp.at):''} – Nr. ${esc(p.cpnp.nr)}.</span></div>`:''}`}
@@ -487,6 +487,7 @@ function bindPane(p,c,L){const pane=$('#pane');
     try{const up=await FH.upload(f);p.expertCert={id:up.id,url:up.url||'',name:f.name};save(p);toast('Zertifikat gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e))}finally{delete state.busy[p.id+'ec'];render()}};
   pane.querySelectorAll('[data-att]').forEach(cb=>cb.onchange=()=>{state.att=state.att||{};state.att[cb.dataset.att]=cb.checked;render()});
   const cu=$('#certUp');if(cu)cu.onchange=()=>{const f=cu.files&&cu.files[0];if(f)uploadCert(p,f);cu.value=''};
+  const lb=$('#lblPdf');if(lb)lb.onclick=()=>pdfLabel(p).catch(e=>toast('Etikett fehlgeschlagen: '+(e.message||e)));
   const sp=$('#specPdf');if(sp)sp.onclick=()=>pdfSpec(p,false).catch(e=>toast('PDF fehlgeschlagen: '+(e.message||e)));
   pane.querySelectorAll('[data-sel]').forEach(cb=>cb.onchange=()=>{const ids=[...pane.querySelectorAll('[data-sel]:checked')].map(x=>x.dataset.sel);state.sel={kz:(p.kunde||{}).kuerzel,ids};render()});
   const se=$('#sendExp');if(se)se.onclick=async()=>{const list=selected(p);if(!list.length)return;se.disabled=true;
@@ -632,6 +633,35 @@ async function pdfSpec(p,quiet){if(!window.jspdf){toast('PDF-Bibliothek nicht ge
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...D.mut);doc.text(pdfSafe(`Product Specification · ${K.firma} · ${p.code} · Rev. ${p.doc.revNo||'1'}`),M,290);doc.text(`${i} / ${n}`,210-M,290,{align:'right'})}
   const fn=`${p.code}_${String(pn).replace(/[^\w.-]+/g,'_')}_PRODUCT_SPECIFICATION_Rev${p.doc.revNo||'1'}.pdf`;const blob=doc.output('blob');const u=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(!quiet)toast('PDF erstellt');return{fn,blob}}
+
+/* ---------- Etikett (102 x 51 mm je Größe) ---------- */
+const LABEL_WARN='Nur zur äußeren Anwendung. Nicht in die Augen sprühen; bei Augenkontakt sofort gründlich mit Wasser ausspülen. Nicht auf Schleimhäute oder verletzte Haut auftragen. Bei Hautreizungen die Anwendung abbrechen. Entzündlich. Von Hitze und offenen Flammen fernhalten. Außerhalb der Reichweite von Kindern aufbewahren.';
+async function pdfLabel(p){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Seite neu laden');return}
+  const c=compute(p),K=p.kunde||{},T=pdfSafe;if(!c.label.length||c.oil===null){toast('Rezeptur/Allergene unvollständig');return}
+  const vols=String(p.mengen||'').split('/').map(x=>x.trim()).filter(Boolean);if(!vols.length)vols.push('');
+  const W=102,H=51,G=4,{jsPDF}=window.jspdf;const PW=vols.length*W+(vols.length+1)*G,PH=H+16;
+  const doc=new jsPDF({unit:'mm',format:[PW,PH],orientation:PW>PH?'landscape':'portrait'});
+  const brand=(p.marke||K.firma||'').toUpperCase(),name=String(p.name||p.code||'').toUpperCase();
+  const inci='Ingredients: '+c.label.join(', ')+'.';
+  const rp=`Verantwortliche Person: ${K.firma} · ${K.strasse} · ${K.ort} · ${K.land||'Deutschland'}`;
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110);doc.text(T(`Etikett · ${p.code} ${p.name||''} (${p.typ}) · ${vols.join(' / ')}`),G,6);
+  const fit=(txt,w,h,max,min)=>{let fs=max;for(;fs>=min;fs-=0.2){doc.setFontSize(fs);const l=doc.splitTextToSize(T(txt),w);if(l.length*fs*0.3528*1.15<=h)return{fs,l}}doc.setFontSize(min);return{fs:min,l:doc.splitTextToSize(T(txt),w)}};
+  vols.forEach((v,i)=>{const x=G+i*(W+G),y=10;
+    doc.setDrawColor(190);doc.setLineWidth(0.15);doc.rect(x,y,W,H);
+    doc.setFillColor(26,31,46);doc.rect(x,y,W,11.5,'F');
+    doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text(T(name),x+3,y+5.6,{maxWidth:W-30});
+    doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(212,178,115);doc.text(T(`${String(p.typ||'').toUpperCase()}  ·  ${brand}`),x+3,y+9.6,{maxWidth:W-30});
+    if(v){doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(255);doc.text(T(v),x+W-3,y+8.2,{align:'right'})}
+    const x0=x+3,cw=58;doc.setTextColor(0);doc.setFont('helvetica','normal');
+    const a=fit(inci,cw,21,5.4,3.6);doc.setFontSize(a.fs);doc.text(a.l,x0,y+14.5,{lineHeightFactor:1.15});
+    doc.setFont('helvetica','bold');doc.setFontSize(5.8);doc.text(T('Lot: '+(p.lot||'siehe Flaschenboden')),x0,y+37.5);
+    const x1=x0+cw+3,ww=x+W-3-x1;doc.setFontSize(6);doc.text('Hinweise',x1,y+15);doc.setFont('helvetica','normal');
+    const b=fit(LABEL_WARN,ww,22,5,3.6);doc.setFontSize(b.fs);doc.text(b.l,x1,y+17.5,{lineHeightFactor:1.15});
+    const cx=x0+5,cy=y+43.5;doc.setDrawColor(0);doc.setLineWidth(0.25);doc.rect(cx-3.6,cy-2.4,7.2,5.4);doc.line(cx-4.2,cy-3.4,cx+2.6,cy-4.6);
+    doc.setFont('helvetica','bold');doc.setFontSize(6.2);doc.text(`${c.pao}M`,cx,cy+1.4,{align:'center'});
+    doc.setFont('helvetica','normal');doc.setTextColor(64);const r=fit(rp,W-17,8,5,3.8);doc.setFontSize(r.fs);doc.text(r.l,x0+11,y+42,{lineHeightFactor:1.15})});
+  const fn=`${p.code}_${String(p.name||p.code).replace(/[^\w.-]+/g,'_')}_Etikett_${vols.map(v=>v.replace(/\s+/g,'')).join('_')}.pdf`;
+  const blob=doc.output('blob');const u=URL.createObjectURL(blob);const el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Etikett erstellt');return{fn,blob}}
 
 /* ---------- Start der App ---------- */
 document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');
