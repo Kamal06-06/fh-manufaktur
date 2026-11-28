@@ -305,16 +305,16 @@ function bindCommon(){const b=$('#goBack');if(b)b.onclick=back;const h=$('#goHom
 
 /* ---------- Start ---------- */
 function pcard(p){const s=STATUS[p.status]||STATUS.entwurf;
-  return `<button type="button" class="pcard" data-open="${esc(p.id)}"><b>${esc(p.code||'—')} · ${p.marke?esc(p.marke)+' ':''}${esc(p.name||'ohne Namen')}</b><span class="pill ${s.c}">${s.t}</span><small>${esc((p.kunde||{}).firma||'kein Kunde')} · ${esc(p.oilName||'kein Duftöl')}${p.oilPct?' · '+esc(p.oilPct)+' %':''}</small></button>`}
+  return `<button type="button" class="pcard" data-open="${esc(p.id)}"${p.status==='registriert'?' style="border-left:5px solid var(--ok)"':''}><b>${p.status==='registriert'?'<span style="color:var(--ok)">✓</span> ':''}${esc(p.code||'—')} · ${p.marke?esc(p.marke)+' ':''}${esc(p.name||'ohne Namen')}</b><span class="pill ${s.c}">${s.t}</span><small>${esc((p.kunde||{}).firma||'kein Kunde')} · ${esc(p.oilName||'kein Duftöl')}${p.oilPct?' · '+esc(p.oilPct)+' %':''}</small></button>`}
 function groupView(list){if(!list.length)return'<div class="empty"><h2>Keine Produkte</h2><p class="hint">Mit „Neues Produkt“ beginnen.</p></div>';
   const g=new Map();list.forEach(p=>{const K=p.kunde||{};const k=K.kuerzel||K.firma||'—';if(!g.has(k))g.set(k,{k,firma:K.firma||'Ohne Kunde',ort:K.ort||'',items:[],last:0});const x=g.get(k);x.items.push(p);x.last=Math.max(x.last,p.updatedAt||0)});
   const order=[...g.values()].sort((a,b)=>a.firma.localeCompare(b.firma,'de'));state.openCust=state.openCust||{};
   return order.map(c=>{c.items.sort((a,b)=>String(a.code).localeCompare(String(b.code),'de',{numeric:true}));const cnt=k=>c.items.filter(p=>p.status===k).length;
     const parts=[['entwurf','Entwurf'],['bewerter','beim Bewerter'],['bewertet','bewertet'],['registriert','registriert']].filter(([k])=>cnt(k)).map(([k,t])=>`${cnt(k)} ${t}`);
-    const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const open=state.q?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
-    return`<details class="cust" data-cust-k="${esc(c.k)}" ${open?'open':''} style="border:1px solid var(--line,#e5dfd4);border-radius:12px;padding:10px 12px;background:var(--card,#fff)">
-      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center"><span><b style="font-size:15px">${esc(c.firma)}</b> <small class="hint">· Kürzel ${esc(c.k)}${c.ort?' · '+esc(c.ort):''}</small><br><small class="hint">${c.items.length} Produkt${c.items.length>1?'e':''}: ${parts.join(' · ')}</small></span>
-      ${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:''}</summary>
+    const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const done=c.items.every(p=>p.status==='registriert');const open=state.q?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
+    return`<details class="cust" data-cust-k="${esc(c.k)}" ${open?'open':''} style="border:1px solid ${done?'var(--ok)':'var(--line,#e5dfd4)'};${done?'border-left:6px solid var(--ok);':''}border-radius:12px;padding:10px 12px;background:${done?'var(--ok-soft)':'var(--card,#fff)'}">
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${done?'<b style="color:var(--ok);font-size:18px;margin-right:6px">✓</b>':''}<b style="font-size:15px">${esc(c.firma)}</b> <small class="hint">· Kürzel ${esc(c.k)}${c.ort?' · '+esc(c.ort):''}</small><br><small class="hint">${c.items.length} Produkt${c.items.length>1?'e':''}: ${parts.join(' · ')}</small></span>
+      ${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}</summary>
       <div style="display:grid;gap:8px;margin-top:10px">${c.items.map(pcard).join('')}</div></details>`}).join('<div style="height:8px"></div>')}
 function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).length;const q=(state.q||'').toLowerCase();
   const list=P.filter(p=>!q||[p.code,p.name,(p.kunde||{}).firma,p.oilName].join(' ').toLowerCase().includes(q));
