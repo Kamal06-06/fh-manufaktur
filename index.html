@@ -463,7 +463,7 @@ function paneBewertung(p){const busy=state.busy[p.id+'cpsr'];const f=p.cpsr||{};
 /* 6 – CPNP */
 function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
   const rows=[['Marke (Handelsname)',p.marke||K.firma],['Produktname',p.name],['Vollständiger Name (Marke + Produkt)',[p.marke||K.firma,p.name].filter(Boolean).join(' ')],['Produktart',`${p.typ} (Spray)`],['Kategorie (im Portal wählen)','Parfums → hydroalkoholische Parfums'],['Physikalische Form','Flüssigkeit'],['Verpackung',`Glasflakon mit Sprühpumpe, ${p.mengen}`],
-   ['Verantwortliche Person',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],['Herstellungsland','Deutschland'],['Hersteller',`${s.company}, ${s.street}, ${s.city}`],
+   ['Verantwortliche Person',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],['Herstellungsland','Deutschland'],['Hersteller',`${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`],
    ['Rezeptur (% w/w)',c.inci.map(x=>`${x.n} ${fmt(x.v,2)} %`).join('; ')],['Nanomaterialien','Nein'],['INCI-Liste (Etikett)',c.label.join(', ')],
    ['Sicherheitsbewertung',`${(p.cpsr||{}).fileName||'—'}${(p.cpsr||{}).datum?', '+p.cpsr.datum:''}`]];
   return `<div><h2>CPNP-Meldung</h2><p class="hint">Im CPNP-Portal mit dem EU-Login des Kunden anmelden und die Felder kopieren. Etikett und Verpackung im Portal als Bild hochladen.</p></div>
