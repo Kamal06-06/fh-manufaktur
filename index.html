@@ -342,7 +342,7 @@ function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
 /* ---------- Aufträge aus dem Shop (Registrierungsservice, SKU SRV-CPNP-1) ---------- */
 const SHOP_SKU='SRV-CPNP-1';
 async function loadShop(){state.shop=state.shop||{rows:null,err:'',busy:''};
-  try{const q=`{orders(first:30,reverse:true,sortKey:CREATED_AT,query:"sku:${SHOP_SKU}"){nodes{id name createdAt displayFinancialStatus email phone customer{email phone}
+  try{const q=`{orders(first:30,reverse:true,sortKey:CREATED_AT,query:"sku:${SHOP_SKU}"){nodes{id name createdAt displayFinancialStatus email phone
     lineItems(first:20){nodes{sku quantity customAttributes{key value}}}}}}`;
     const r=await FH.call('shopify',{query:q},2);const nodes=((r&&r.data&&r.data.orders)||{}).nodes||[];
     state.shop.rows=nodes.map(o=>{const li=(o.lineItems.nodes||[]).find(l=>l.sku===SHOP_SKU);if(!li)return null;const a={};(li.customAttributes||[]).forEach(x=>a[x.key]=x.value);
