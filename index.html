@@ -458,6 +458,7 @@ function paneBewertung(p){const busy=state.busy[p.id+'cpsr'];const f=p.cpsr||{};
   ${!p.sent?'<div class="chk warn"><i>!</i><span>Die Spezifikation wurde noch nicht an den Bewerter gesendet.</span></div>':''}
   ${f.fileId?`<div class="chk ok"><i>✓</i><span>Abgelegt am ${deDate(f.at)}: ${f.fileUrl?`<a href="${esc(f.fileUrl)}" target="_blank" rel="noopener">${esc(f.fileName)}</a>`:esc(f.fileName)}</span></div>`:''}
   <label class="drop">${busy?`<span class="busy">${esc(busy)}</span>`:(f.fileId?'Neue Fassung hochladen':'Unterschriebene Bewertung hochladen (PDF)')}<input type="file" accept=".pdf,application/pdf" id="cpsrUp"></label>
+  ${cpsrCheckView(f)}
   <div class="fields">${field('cpsr.bewerter','Bewerter (Name, Qualifikation)')}${field('cpsr.datum','Datum der Bewertung',{ph:deDate()})}</div>`}
 
 /* 6 – CPNP */
@@ -500,8 +501,9 @@ function bindPane(p,c,L){const pane=$('#pane');
     catch(e){toast('Senden fehlgeschlagen: '+(e.message||e));se.disabled=false}};
   const mc=$('#mailCopy');if(mc)mc.onclick=()=>copyText($('#mailTxt').textContent);
   const cp=$('#cpsrUp');if(cp)cp.onchange=async()=>{const f=cp.files&&cp.files[0];cp.value='';if(!f)return;state.busy[p.id+'cpsr']='Wird gespeichert…';render();
-    try{const up=await FH.upload(f);p.cpsr={...(p.cpsr||{}),fileId:up.id,fileUrl:up.url||'',fileName:f.name,at:Date.now()};if(p.status!=='registriert')p.status='bewertet';save(p);toast('Bewertung abgelegt')}
+    try{const up=await FH.upload(f);p.cpsr={...(p.cpsr||{}),fileId:up.id,fileUrl:up.url||'',fileName:f.name,at:Date.now(),check:null};state.busy[p.id+'cpsr']='Wird geprüft…';render();await runCpsrCheck(p,new Uint8Array(await f.arrayBuffer()));if(p.status!=='registriert')p.status='bewertet';save(p);toast('Bewertung abgelegt')}
     catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e.code||e))}finally{delete state.busy[p.id+'cpsr'];render()}};
+  const ck=$('#cpsrCheck');if(ck)ck.onclick=async()=>{state.busy[p.id+'cpsr']='Wird geprüft…';render();try{await runCpsrCheck(p)}finally{delete state.busy[p.id+'cpsr'];render()}};
   pane.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText(document.getElementById(b.dataset.copy).textContent))}
 async function downloadDrive(f){const r=await FH.call('drive_download',{fileId:f.id},2);const b64=r&&(r.content||r.data);if(!b64)throw new Error('leer');
   const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));
@@ -633,6 +635,45 @@ async function pdfSpec(p,quiet){if(!window.jspdf){toast('PDF-Bibliothek nicht ge
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...D.mut);doc.text(pdfSafe(`Product Specification · ${K.firma} · ${p.code} · Rev. ${p.doc.revNo||'1'}`),M,290);doc.text(`${i} / ${n}`,210-M,290,{align:'right'})}
   const fn=`${p.code}_${String(pn).replace(/[^\w.-]+/g,'_')}_PRODUCT_SPECIFICATION_Rev${p.doc.revNo||'1'}.pdf`;const blob=doc.output('blob');const u=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(!quiet)toast('PDF erstellt');return{fn,blob}}
+
+/* ---------- Prüfung der Sicherheitsbewertung (CPSR) gegen die eigenen Werte ---------- */
+async function cpsrInflate(u8){const ds=new DecompressionStream('deflate');const w=ds.writable.getWriter();w.write(u8).catch(()=>{});w.close().catch(()=>{});const r=ds.readable.getReader();const parts=[];let n=0;try{for(;;){const {done,value}=await r.read();if(done)break;parts.push(value);n+=value.length}}catch(e){}const o=new Uint8Array(n);let q=0;for(const x of parts){o.set(x,q);q+=x.length}return o}
+async function cpsrText(buf){const s=new TextDecoder('latin1').decode(buf);const objs={},streams={};const re=/(\d+) 0 obj\s*([^]*?)endobj/g;let m;
+  while((m=re.exec(s))){const id=m[1],body=m[2],si=body.indexOf('stream');if(si>=0&&/^\s*<</.test(body)){const dict=body.slice(0,si);objs[id]=dict;let st=m.index+m[0].indexOf(body)+si+6;if(s[st]=='\r')st++;if(s[st]=='\n')st++;const L=(dict.match(/\/Length (\d+)(?! \d+ R)/)||[])[1];const en=L?st+ +L:s.indexOf('endstream',st);streams[id]=/FlateDecode/.test(dict)?new TextDecoder('latin1').decode(await cpsrInflate(buf.slice(st,en))):s.slice(st,en)}else objs[id]=body}
+  for(const id in objs){if(/\/Type\s*\/ObjStm/.test(objs[id])){const N=+objs[id].match(/\/N (\d+)/)[1],F=+objs[id].match(/\/First (\d+)/)[1],d=streams[id]||'';const h=d.slice(0,F).trim().split(/\s+/).map(Number);for(let k=0;k<N;k++){const off=h[2*k+1],nx=k+1<N?h[2*k+3]:d.length-F;objs[h[2*k]]=d.slice(F+off,F+nx)}}}
+  const cmap=t=>{const mp={};for(const b of t.matchAll(/beginbfchar([^]*?)endbfchar/g))for(const x of b[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g))mp[parseInt(x[1],16)]=String.fromCharCode(...(x[2].match(/.{4}/g)||[]).map(v=>parseInt(v,16)));for(const b of t.matchAll(/beginbfrange([^]*?)endbfrange/g))for(const x of b[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)){const a=parseInt(x[1],16),z=parseInt(x[2],16),v=parseInt(x[3],16);for(let c=a;c<=z;c++)mp[c]=String.fromCharCode(v+c-a)}return mp};
+  const fm={};for(const id in objs){const tu=(objs[id].match(/\/ToUnicode (\d+) 0 R/)||[])[1];if(tu&&streams[tu])fm[id]=cmap(streams[tu])}
+  const pages=Object.keys(objs).filter(id=>/\/Type\s*\/Page[^s]/.test(objs[id])).map(Number).sort((a,b)=>a-b);
+  const fonts=pid=>{const r=objs[pid].match(/\/Resources\s*(\d+) 0 R/);const rs=r?objs[r[1]]||'':(objs[pid].match(/\/Resources\s*(<<[^]*>>)/)||['',''])[1];const fr=rs.match(/\/Font\s*(\d+) 0 R/);const fd=fr?objs[fr[1]]||'':(rs.match(/\/Font\s*<<([^>]*)>>/)||['',''])[1];const o={};for(const x of fd.matchAll(/\/(\w+)\s+(\d+) 0 R/g))o[x[1]]=x[2];return o};
+  const hx=(h,cur)=>(h.match(/.{4}/g)||[]).map(v=>cur[parseInt(v,16)]||'').join('');let out='';
+  for(const pg of pages){const F=fonts(pg);const cs=(objs[pg].match(/\/Contents\s*(\[[^\]]*\]|\d+ 0 R)/)||['',''])[1];for(const c of [...cs.matchAll(/(\d+) 0 R/g)].map(x=>x[1])){const d=streams[c]||'';let cur={};
+    for(const t of d.matchAll(/\/(\w+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]*)>\s*Tj|\[((?:[^\]])*)\]\s*TJ|(T\*|Td|TD|Tm|ET)/g)){if(t[1])cur=fm[F[t[1]]]||{};else if(t[2]!==undefined)out+=hx(t[2],cur);else if(t[3]!==undefined){for(const h of t[3].matchAll(/<([0-9A-Fa-f]*)>|(-?[\d.]+)/g)){if(h[1])out+=hx(h[1],cur);else if(+h[2]<-200)out+=' '}}else if(t[4])out+=t[4]=='ET'?'\n':' '}}}
+  return out}
+function cpsrRows(txt){const i=txt.indexOf('MOS');if(i<0)return null;let body=txt.slice(i+3);const e=body.search(/A\s*9\s*\.|Calculation\s+of\s+the\s+Margin|A\s*8\s*\.\s*Exposure/);if(e>0)body=body.slice(0,e);
+  let tk=body.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>/^[\d ,.%-]+$/.test(x)?x.replace(/ /g,''):x.replace(/^([A-Z]) ([a-z])/,'$1$2'));const t2=[];for(let k=0;k<tk.length;k++){if(tk[k]==='not'&&tk[k+1]==='declared'){t2.push('not declared');k++}else t2.push(tk[k])}tk=t2;
+  const pct=x=>/^[\d,.]+%?$/.test(x)&&/[,.]/.test(x),dec=x=>/^(not )?declared$/.test(x),nm=x=>parseFloat(String(x).replace('%','').replace(',','.'));
+  const rows=[];let buf=[];for(let k=0;k<tk.length;k++){const t=tk[k];if((pct(t)||t==='-')&&pct(tk[k+1]||'')&&dec(tk[k+2]||'')){const n=buf.filter(x=>!/^[\d\s,.\/-]+$/.test(x)&&!/^(Cas|no\.|Substance|%|in|raw|material|final|product|Declaration|SED|\(mg\/kg|bw\/day\)|MOS)$/i.test(x)).join(' ').replace(/\s+/g,' ').trim();
+    rows.push({name:n,raw:t==='-'?null:nm(t),rawTxt:t,fin:nm(tk[k+1]),decl:tk[k+2]==='declared'});buf=[];k+=4}else buf.push(t)}return rows}
+const normName=x=>String(x||'').toLowerCase().replace(/naphtalenes/g,'naphthalenes').replace(/[^a-z]/g,'');
+async function checkCpsr(p,buf){const c=compute(p);const txt=await cpsrText(buf);const rows=cpsrRows(txt);const I=[];const add=(lvl,t)=>I.push({lvl,t});
+  if(!rows||!rows.length)return{at:Date.now(),ok:false,unread:true,items:[{lvl:'warn',t:'Tabelle der Bewertung konnte nicht gelesen werden – bitte manuell prüfen.'}]};
+  const oilRow=rows.find(r=>/^Parfum/i.test(r.name)),alcRow=rows.find(r=>/^Alcohol/i.test(r.name));const al=rows.filter(r=>!/^(Parfum|Alcohol|Aqua)/i.test(r.name));
+  if(oilRow&&c.oil!==null&&Math.abs(oilRow.fin-c.oil)>0.01)add('bad',`Ölanteil in der Bewertung ${fmt(oilRow.fin,2)} % – in der App ${fmt(c.oil,2)} %.`);
+  if(alcRow&&c.alc!==null&&Math.abs(alcRow.fin-c.alc)>0.01&&Math.abs(alcRow.fin-c.alcDen)>0.01)add('warn',`Alkoholanteil in der Bewertung ${fmt(alcRow.fin,2)} % – in der App ${fmt(c.alc,2)} %.`);
+  const oil=oilRow?oilRow.fin:c.oil;
+  al.forEach(r=>{if(r.raw===null)return;if(!/%$/.test(r.rawTxt))add('warn',`${r.name}: Wert im Rohstoff ohne %-Angabe („${r.rawTxt}“).`);
+    const calc=r.raw*oil/100;if(Math.abs(calc-r.fin)>Math.max(0.0006,calc*0.05))add('bad',`${r.name}: im Fertigprodukt ${fmt(r.fin,4)} % – gerechnet ${fmt(r.raw,3)} % × ${fmt(oil,1)} % = ${fmt(calc,4)} %.`);
+    if(!r.decl&&r.fin>DECL)add('bad',`${r.name} (${fmt(r.fin,4)} %) liegt über 0,001 %, steht aber auf „not declared“.`);
+    if(r.decl&&r.fin<=DECL)add('warn',`${r.name} (${fmt(r.fin,4)} %) liegt nicht über 0,001 %, steht aber auf „declared“.`)});
+  const byN={};al.forEach(r=>byN[normName(r.name)]=r);
+  c.decl.forEach(a=>{const r=byN[normName(a.name)];if(!r)add('bad',`${a.name} (${fmt(a.prod,4)} % laut App) fehlt in der Bewertung.`);else if(r.raw!==null&&Math.abs(r.raw-a.pin)>Math.max(0.0005,a.pin*0.02))add('warn',`${a.name}: im Öl laut Bewertung ${fmt(r.raw,3)} %, laut App ${fmt(a.pin,3)} %.`)});
+  return{at:Date.now(),ok:!I.some(x=>x.lvl==='bad'),rows:al.length,items:I}}
+async function runCpsrCheck(p,buf){try{if(!buf){const r=await FH.call('drive_download',{fileId:p.cpsr.fileId},2);const b=atob(r.content||r.data);buf=new Uint8Array(b.length);for(let i=0;i<b.length;i++)buf[i]=b.charCodeAt(i)}
+    p.cpsr={...(p.cpsr||{}),check:await checkCpsr(p,buf)};save(p)}catch(e){p.cpsr={...(p.cpsr||{}),check:{at:Date.now(),ok:false,unread:true,items:[{lvl:'warn',t:'Prüfung nicht möglich: '+(e.message||e)}]}};save(p)}}
+function cpsrCheckView(f){const k=f.check;if(!f.fileId)return'';if(!k)return'<div class="chk warn"><i>!</i><span>Bewertung noch nicht automatisch geprüft.</span></div><button class="btn sm" type="button" id="cpsrCheck">Bewertung jetzt prüfen</button>';
+  const head=k.ok&&!k.items.length?`<div class="chk ok"><i>✓</i><span>Automatisch geprüft (${deDate(k.at)}): ${k.rows||0} Allergene – Werte, Berechnung und Deklaration stimmen mit der App überein.</span></div>`:
+    `<div class="chk ${k.ok?'warn':'bad'}"><i>${k.ok?'!':'✕'}</i><span>${k.ok?'Hinweise zur Bewertung':'Die Bewertung enthält Fehler – vor CPNP-Meldung und Übergabe an den Kunden vom Bewerter korrigieren lassen'} (geprüft ${deDate(k.at)}):</span></div>`;
+  return head+k.items.map(x=>`<div class="chk ${x.lvl}"><i>${x.lvl==='bad'?'✕':'!'}</i><span>${esc(x.t)}</span></div>`).join('')+'<button class="btn sm" type="button" id="cpsrCheck">Erneut prüfen</button>'}
 
 /* ---------- Etikett (102 x 51 mm je Größe) ---------- */
 const LABEL_WARN='Nur zur äußeren Anwendung. Nicht in die Augen sprühen; bei Augenkontakt sofort gründlich mit Wasser ausspülen. Nicht auf Schleimhäute oder verletzte Haut auftragen. Bei Hautreizungen die Anwendung abbrechen. Entzündlich. Von Hitze und offenen Flammen fernhalten. Außerhalb der Reichweite von Kindern aufbewahren.';
