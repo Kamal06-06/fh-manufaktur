@@ -470,7 +470,8 @@ function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
   return `<div><h2>CPNP-Meldung</h2><p class="hint">Im CPNP-Portal mit dem EU-Login des Kunden anmelden und die Felder kopieren. Etikett und Verpackung im Portal als Bild hochladen.</p><button class="btn primary" type="button" id="lblPdf" style="margin-top:8px">Etikett erstellen (PDF für CPNP und Druck)</button></div>
   ${rows.map((r,i)=>`<div class="docrow"><div><p>${esc(r[0])}</p><b id="cp${i}" style="font-size:14px;display:block">${esc(r[1])}</b></div><button class="btn sm" type="button" data-copy="cp${i}">Kopieren</button></div>`).join('')}
   <div class="fields">${field('cpnp.nr','CPNP-Referenznummer nach der Meldung',{req:1})}</div>
-  ${p.cpnp&&p.cpnp.nr?`<div class="chk ok"><i>✓</i><span>Registriert${p.cpnp.at?' am '+deDate(p.cpnp.at):''} – Nr. ${esc(p.cpnp.nr)}.</span></div>`:''}`}
+  ${p.cpnp&&p.cpnp.nr?`<div class="chk ok"><i>✓</i><span>Registriert${p.cpnp.at?' am '+deDate(p.cpnp.at):''} – Nr. ${esc(p.cpnp.nr)}.</span></div>`:''}
+  ${pkgView(p)}`}
 
 /* ---------- Ereignisse ---------- */
 function bindPane(p,c,L){const pane=$('#pane');
@@ -488,6 +489,8 @@ function bindPane(p,c,L){const pane=$('#pane');
     try{const up=await FH.upload(f);p.expertCert={id:up.id,url:up.url||'',name:f.name};save(p);toast('Zertifikat gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e))}finally{delete state.busy[p.id+'ec'];render()}};
   pane.querySelectorAll('[data-att]').forEach(cb=>cb.onchange=()=>{state.att=state.att||{};state.att[cb.dataset.att]=cb.checked;render()});
   const cu=$('#certUp');if(cu)cu.onchange=()=>{const f=cu.files&&cu.files[0];if(f)uploadCert(p,f);cu.value=''};
+  const pk=$('#pkgGo');if(pk)pk.onclick=()=>buildPackage(p).catch(e=>{toast('Paket fehlgeschlagen: '+(e.message||e));delete state.busy[p.id+'pkg'];render()});
+  const pm=$('#pkgMail');if(pm)pm.onclick=()=>copyText($('#pkgTxt').textContent);
   const lb=$('#lblPdf');if(lb)lb.onclick=()=>pdfLabel(p).catch(e=>toast('Etikett fehlgeschlagen: '+(e.message||e)));
   const sp=$('#specPdf');if(sp)sp.onclick=()=>pdfSpec(p,false).catch(e=>toast('PDF fehlgeschlagen: '+(e.message||e)));
   pane.querySelectorAll('[data-sel]').forEach(cb=>cb.onchange=()=>{const ids=[...pane.querySelectorAll('[data-sel]:checked')].map(x=>x.dataset.sel);state.sel={kz:(p.kunde||{}).kuerzel,ids};render()});
@@ -598,7 +601,7 @@ function newDoc(){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',form
   const KV=rows=>{doc.autoTable({startY:y,body:rows.map(r=>r.map(T)),margin:{left:M,right:M},theme:'plain',styles:{font:'helvetica',fontSize:8.6,cellPadding:1.1,textColor:ink},columnStyles:{0:{cellWidth:62,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+3};
   const TB=(head,body,cols)=>{doc.autoTable({startY:y,head:[head.map(T)],body:body.map(r=>r.map(T)),margin:{left:M,right:M},theme:'grid',styles:{font:'helvetica',fontSize:8,cellPadding:1.4,textColor:ink,lineColor:[220,213,200],lineWidth:.2},headStyles:{fillColor:[243,233,207],textColor:ink,fontStyle:'bold'},columnStyles:cols||{}});y=doc.lastAutoTable.finalY+4};
   return{doc,M,W,ink,mut,H1,H2,P,KV,TB,get y(){return y},set y(v){y=v}}}
-async function pdfSpec(p,quiet){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Seite neu laden');return}
+async function pdfSpec(p,quiet,noDl){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Seite neu laden');return}
   const s=state.settings,c=compute(p),K=p.kunde||{},A=s.alcohol||{};const D=newDoc();const {doc,M}=D;
   const cust=[K.firma,K.strasse,K.ort,K.telefon?'T.: '+K.telefon:''].filter(Boolean);const pn=p.name||p.code;
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...D.ink);doc.text('PRODUCT SPECIFICATION',M,D.y+6);
@@ -633,7 +636,7 @@ async function pdfSpec(p,quiet){if(!window.jspdf){toast('PDF-Bibliothek nicht ge
   D.H2('Marking (to be confirmed by the client before shipment)');
   D.KV([['Brand',p.marke||K.firma],['Product name',pn],['Product code',p.code],['Lot number',p.lot||'see bottle'],['Production date','DD.MM.YYYY'],['Best before',`DD.MM.YYYY (${c.mhd} months)`],['PAO',`${c.pao}M`],['Production type','Handmade'],['Origin country','Germany'],['Storage','max. 25 °C'],['Nominal quantity',p.mengen],['Symbols','Flammable warning, recycling symbol, PAO symbol'],['Responsible person',cust.join(', ')]]);
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...D.mut);doc.text(pdfSafe(`Product Specification · ${K.firma} · ${p.code} · Rev. ${p.doc.revNo||'1'}`),M,290);doc.text(`${i} / ${n}`,210-M,290,{align:'right'})}
-  const fn=`${p.code}_${String(pn).replace(/[^\w.-]+/g,'_')}_PRODUCT_SPECIFICATION_Rev${p.doc.revNo||'1'}.pdf`;const blob=doc.output('blob');const u=URL.createObjectURL(blob);
+  const fn=`${p.code}_${String(pn).replace(/[^\w.-]+/g,'_')}_PRODUCT_SPECIFICATION_Rev${p.doc.revNo||'1'}.pdf`;const blob=doc.output('blob');if(noDl)return{fn,blob};const u=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(!quiet)toast('PDF erstellt');return{fn,blob}}
 
 /* ---------- Prüfung der Sicherheitsbewertung (CPSR) gegen die eigenen Werte ---------- */
@@ -675,9 +678,45 @@ function cpsrCheckView(f){const k=f.check;if(!f.fileId)return'';if(!k)return'<di
     `<div class="chk ${k.ok?'warn':'bad'}"><i>${k.ok?'!':'✕'}</i><span>${k.ok?'Hinweise zur Bewertung':'Die Bewertung enthält Fehler – vor CPNP-Meldung und Übergabe an den Kunden vom Bewerter korrigieren lassen'} (geprüft ${deDate(k.at)}):</span></div>`;
   return head+k.items.map(x=>`<div class="chk ${x.lvl}"><i>${x.lvl==='bad'?'✕':'!'}</i><span>${esc(x.t)}</span></div>`).join('')+'<button class="btn sm" type="button" id="cpsrCheck">Erneut prüfen</button>'}
 
+/* ---------- Unterlagen für den Kunden (ZIP + E-Mail-Text) ---------- */
+function pkgList(p){const kz=(p.kunde||{}).kuerzel;return state.products.filter(o=>o.kunde&&o.kunde.kuerzel===kz&&o.cpnp&&o.cpnp.nr).sort((a,b)=>String(a.code).localeCompare(String(b.code)))}
+function pkgMail(list){const K=list[0].kunde||{};const nm=o=>[o.marke||K.firma,o.name].filter(Boolean).join(' ');
+  return{subj:`Ihre Produktunterlagen und CPNP-Registrierung – ${list.map(o=>o.name||o.code).join(', ')}`,
+  body:`Sehr geehrte Damen und Herren,\n\nwir freuen uns, Ihnen mitteilen zu können, dass ${list.length>1?'Ihre Produkte':'Ihr Produkt'} erfolgreich im europäischen Kosmetik-Meldeportal (CPNP) registriert ${list.length>1?'wurden':'wurde'}:\n\n${list.map(o=>`• ${o.code} ${nm(o)} – CPNP-Referenz ${o.cpnp.nr}`).join('\n')}\n\nIm Anhang erhalten Sie alle Unterlagen für Ihre Produktinformationsdatei (PIF), je Produkt sortiert:\n• Sicherheitsbewertung (CPSR)\n• Produktspezifikation\n• Etikett\n• Zertifikate des Duftöls (IFRA, Sicherheitsdatenblatt, Allergene)\n• Technisches Datenblatt des Alkohols\n\nBitte beachten Sie:\n• Als verantwortliche Person bewahren Sie die Unterlagen bitte an Ihrer Adresse auf – mindestens 10 Jahre nach Inverkehrbringen der letzten Charge.\n• Auf jeder Flasche muss die Chargennummer (Lot) angegeben sein.\n• Änderungen an Rezeptur, Etikett oder Packungsgröße erfordern eine Aktualisierung der Sicherheitsbewertung und der CPNP-Meldung – sprechen Sie uns in diesem Fall gerne an.\n\nIhre Meldungen können Sie jederzeit in Ihrem CPNP-Konto (EU Login) einsehen.\n\nFür Fragen stehen wir Ihnen gerne zur Verfügung.`}}
+function pkgView(p){const list=pkgList(p);const busy=state.busy[p.id+'pkg'];const K=p.kunde||{};
+  if(!list.length)return`<div class="box"><h3>Unterlagen für den Kunden</h3><p class="hint">Verfügbar, sobald mindestens ein Produkt dieses Kunden eine CPNP-Nummer hat.</p></div>`;
+  const miss=[];list.forEach(o=>{if(!(o.cpsr&&o.cpsr.fileId))miss.push(o.code+': Sicherheitsbewertung fehlt');if(o.cpsr&&o.cpsr.check&&!o.cpsr.check.ok)miss.push(o.code+': Bewertung enthält Fehler (Schritt 5)');if(!o.expertCert)miss.push(o.code+': Öl-Zertifikat ohne Herstellernamen fehlt (Schritt 2)')});
+  if(!state.settings.alcoholDoc)miss.push('Datenblatt des Alkohols fehlt (Einstellungen)');const m=pkgMail(list);
+  return`<div class="box"><h3>Unterlagen für den Kunden</h3><p class="hint">Ein ZIP mit allen registrierten Produkten von ${esc(K.firma)} (${list.map(o=>esc(o.code)).join(', ')}): Bewertung, Spezifikation, Etikett, Öl-Zertifikate, Alkohol-Datenblatt und Übersicht mit den CPNP-Nummern.</p>
+  ${miss.map(x=>`<div class="chk warn"><i>!</i><span>${esc(x)} – wird im Paket ausgelassen.</span></div>`).join('')}
+  <button class="btn primary" type="button" id="pkgGo" ${busy?'disabled':''}>${busy?esc(busy):'ZIP für den Kunden herunterladen'}</button>
+  <p class="hint" style="margin-top:10px">E-Mail an ${esc(K.email||'den Kunden')} – Betreff: <b>${esc(m.subj)}</b></p><pre id="pkgTxt" style="white-space:pre-wrap;font-size:12px;background:var(--soft,#f6f3ee);padding:10px;border-radius:8px">${esc(m.body)}</pre><button class="btn sm" type="button" id="pkgMail">E-Mail-Text kopieren</button></div>`}
+function zipStore(files){const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();const crc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+  const enc=new TextEncoder();const parts=[],cen=[];let off=0;const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  for(const f of files){const nm=enc.encode(f.name),data=f.data,c=crc(data);const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,c,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);parts.push(new Uint8Array(h.buffer),nm,data);
+    const ce=new DataView(new ArrayBuffer(46));ce.setUint32(0,0x02014b50,true);ce.setUint16(4,20,true);ce.setUint16(6,20,true);ce.setUint16(8,0x0800,true);ce.setUint16(12,dt,true);ce.setUint16(14,dd,true);ce.setUint32(16,c,true);ce.setUint32(20,data.length,true);ce.setUint32(24,data.length,true);ce.setUint16(28,nm.length,true);ce.setUint32(42,off,true);cen.push(new Uint8Array(ce.buffer),nm);off+=30+nm.length+data.length}
+  const cs=cen.reduce((a,x)=>a+x.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+async function driveBytes(id){const r=await FH.call('drive_download',{fileId:id},2);const b=atob((r&&(r.content||r.data))||'');const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);if(!u.length)throw new Error('leer');return u}
+async function buildPackage(p){const list=pkgList(p);if(!list.length)return;const K=p.kunde||{};const key=p.id+'pkg';const step=t=>{state.busy[key]=t;render()};const files=[],skipped=[];const safe=x=>String(x||'').replace(/[^\w.-]+/g,'_');
+  const root=safe(K.firma)+'_Produktunterlagen';const bytes=async b=>new Uint8Array(await b.arrayBuffer());
+  for(const o of list){const dir=`${root}/${o.code}_${safe(o.name||o.code)}`;step(`${o.code}: Unterlagen werden gesammelt…`);
+    if(o.cpsr&&o.cpsr.fileId&&!(o.cpsr.check&&!o.cpsr.check.ok)){try{files.push({name:`${dir}/01_Sicherheitsbewertung_CPSR_${o.code}.pdf`,data:await driveBytes(o.cpsr.fileId)})}catch(e){skipped.push(o.code+' Bewertung')}}else skipped.push(o.code+' Bewertung');
+    try{const r=await pdfSpec(o,true,true);files.push({name:`${dir}/02_Produktspezifikation_${o.code}_Rev${o.doc.revNo||'1'}.pdf`,data:await bytes(r.blob)})}catch(e){skipped.push(o.code+' Spezifikation')}
+    try{const r=await pdfLabel(o,true);if(r)files.push({name:`${dir}/03_Etikett_${o.code}.pdf`,data:await bytes(r.blob)})}catch(e){skipped.push(o.code+' Etikett')}
+    if(o.expertCert&&o.expertCert.id){try{files.push({name:`${dir}/04_Duftoel_Zertifikate_${o.code}.pdf`,data:await driveBytes(o.expertCert.id)})}catch(e){skipped.push(o.code+' Öl-Zertifikat')}}else skipped.push(o.code+' Öl-Zertifikat')}
+  const A=state.settings.alcoholDoc;if(A&&A.id){step('Alkohol-Datenblatt…');try{files.push({name:`${root}/05_Alkohol_denat_Technisches_Datenblatt.pdf`,data:await driveBytes(A.id)})}catch(e){skipped.push('Alkohol-Datenblatt')}}
+  step('Übersicht wird erstellt…');const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});const T=pdfSafe;let y=20;const L=(t,fs=10,b=false,dy)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(fs);const l=d.splitTextToSize(T(t),178);d.text(l,16,y);y+=(dy||fs*0.5)*l.length};
+  L('Übersicht Produktunterlagen und CPNP-Registrierung',15,true,9);L(`Verantwortliche Person: ${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`,9.5,false,8);L('CPNP-Registrierung',12,true,7);
+  list.forEach(o=>L(`${o.code}  ${[o.marke||K.firma,o.name].filter(Boolean).join(' ')}  –  CPNP-Referenz ${o.cpnp.nr}${o.cpnp.at?'  –  gemeldet am '+deDate(o.cpnp.at):''}`,9.5,false,5.5));y+=2;
+  L('Die Meldungen sind jederzeit in Ihrem CPNP-Konto (EU Login) einsehbar.',9,false,9);L('Wichtige Hinweise',12,true,7);
+  ['• Die Produktinformationsdatei (PIF) ist an Ihrer Adresse aufzubewahren – mindestens 10 Jahre nach Inverkehrbringen der letzten Charge (Art. 11 VO (EG) Nr. 1223/2009).','• Auf jeder Flasche muss die Chargennummer (Lot) angegeben sein.','• Änderungen an Rezeptur, Etikett oder Packungsgröße erfordern eine Aktualisierung der Sicherheitsbewertung und der CPNP-Meldung.'].forEach(t=>L(t,9.5,false,5.5));
+  files.unshift({name:`${root}/00_Uebersicht_CPNP_Registrierung.pdf`,data:new Uint8Array(d.output('arraybuffer'))});
+  step('ZIP wird erstellt…');const z=zipStore(files);const u=URL.createObjectURL(z);const a=document.createElement('a');a.href=u;a.download=root+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
+  delete state.busy[key];render();toast(skipped.length?`ZIP erstellt – ausgelassen: ${skipped.join(', ')}`:`ZIP erstellt (${files.length} Dateien)`);return{blob:z,files:files.length,skipped}}
+
 /* ---------- Etikett (102 x 51 mm je Größe) ---------- */
 const LABEL_WARN='Nur zur äußeren Anwendung. Nicht in die Augen sprühen; bei Augenkontakt sofort gründlich mit Wasser ausspülen. Nicht auf Schleimhäute oder verletzte Haut auftragen. Bei Hautreizungen die Anwendung abbrechen. Entzündlich. Von Hitze und offenen Flammen fernhalten. Außerhalb der Reichweite von Kindern aufbewahren.';
-async function pdfLabel(p){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Seite neu laden');return}
+async function pdfLabel(p,noDl){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Seite neu laden');return}
   const c=compute(p),K=p.kunde||{},T=pdfSafe;if(!c.label.length||c.oil===null){toast('Rezeptur/Allergene unvollständig');return}
   const vols=String(p.mengen||'').split('/').map(x=>x.trim()).filter(Boolean);if(!vols.length)vols.push('');
   const W=102,H=51,G=4,{jsPDF}=window.jspdf;const PW=vols.length*W+(vols.length+1)*G,PH=H+16;
@@ -702,7 +741,7 @@ async function pdfLabel(p){if(!window.jspdf){toast('PDF-Bibliothek nicht geladen
     doc.setFont('helvetica','bold');doc.setFontSize(6.2);doc.text(`${c.pao}M`,cx,cy+1.4,{align:'center'});
     doc.setFont('helvetica','normal');doc.setTextColor(64);const r=fit(rp,W-17,8,5,3.8);doc.setFontSize(r.fs);doc.text(r.l,x0+11,y+42,{lineHeightFactor:1.15})});
   const fn=`${p.code}_${String(p.name||p.code).replace(/[^\w.-]+/g,'_')}_Etikett_${vols.map(v=>v.replace(/\s+/g,'')).join('_')}.pdf`;
-  const blob=doc.output('blob');const u=URL.createObjectURL(blob);const el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Etikett erstellt');return{fn,blob}}
+  const blob=doc.output('blob');if(noDl)return{fn,blob};const u=URL.createObjectURL(blob);const el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Etikett erstellt');return{fn,blob}}
 
 /* ---------- Start der App ---------- */
 document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');
