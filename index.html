@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>FH Manufaktur</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Cormorant+Garamond:wght@600;700&family=Ubuntu:wght@400;500;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -37,11 +37,13 @@
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
 .wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 110px;display:flex;flex-direction:column;gap:14px}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:2px solid var(--gold)}
-h1{margin:0;display:flex;flex-direction:column;line-height:1.25}
-.bn{font-family:var(--brand);font-size:24px;font-weight:700;letter-spacing:.18em;color:var(--gold);direction:ltr;text-align:start;line-height:1.1}
-.bn small{display:block;font-size:11px;letter-spacing:.42em;font-weight:600}
-.bs{font-size:13px;font-weight:500;color:var(--muted)}
+/* Kopfzeile: Logo wie im Shop – Cormorant Garamond 600, #D9BF7A auf Navy #1F2433 */
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#1F2433;border-radius:14px;padding:14px 22px}
+h1.logo{margin:0;line-height:1}
+.bn{font-family:var(--brand);font-size:22px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#D9BF7A;display:flex;flex-direction:column;align-items:center;line-height:1;direction:ltr}
+.bn small{margin-top:5px;font-family:Ubuntu,var(--sans);font-size:8px;font-weight:400;letter-spacing:.62em;padding-left:.62em;color:rgba(217,191,122,.7)}
+.bs{font-family:Ubuntu,var(--sans);font-size:12px;color:#C9CCD6;border-left:1px solid #3A4052;padding-left:16px;letter-spacing:2px}
+@media (max-width:480px){header.top{justify-content:center}.bs{display:none}}
 .shh{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;background:var(--bg);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 .shh b{flex:1;min-width:0;text-align:center;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
@@ -112,7 +114,7 @@ details summary{cursor:pointer;font-weight:600}
 .busy{color:var(--gold);font-size:13px}
 .mark{font-size:12.5px;color:var(--muted)}
 /* app navigation: bottom bar on phones, dark side bar on desktop */
-#appnav{position:fixed;z-index:30;background:var(--surface);left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+#appnav{position:fixed;z-index:30;background:var(--surface);left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
 .nvlogo{display:none}
 .nv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;font:inherit;font-size:10.5px;color:var(--muted);cursor:pointer;padding:4px 0;position:relative;-webkit-tap-highlight-color:transparent}
 .nv svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -121,7 +123,7 @@ details summary{cursor:pointer;font-weight:600}
 .nv.plus svg{stroke:#c9a24a;width:26px;height:26px;stroke-width:2.2}
 @media (min-width:900px){
  #appnav{top:0;bottom:0;right:0;left:auto;width:210px;height:auto;background:var(--nav);padding:22px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;border:0;box-shadow:none}
- .nvlogo{display:block;font-family:var(--brand);font-weight:700;letter-spacing:.16em;color:#c9a24a;font-size:15px;direction:ltr;margin:0 8px 18px;line-height:1.15;text-align:right}
+ .nvlogo{display:block;font-family:var(--brand);font-weight:600;letter-spacing:.08em;color:#D9BF7A;font-size:16px;direction:ltr;margin:0 8px 18px;line-height:1.15;text-align:right}
  .nvlogo small{display:block;font-size:7.5px;letter-spacing:.5em;opacity:.8}
  .nv{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14.5px;color:var(--nav-ink);padding:11px 14px;border-radius:12px;width:100%}
  .nv svg{width:20px;height:20px}.nv.on{background:var(--nav-on);color:#fff}.nv.on svg{stroke:#c9a24a}
@@ -138,17 +140,20 @@ body.lg{padding-right:0!important}select{appearance:auto}
 .tile.done{background:var(--ok-soft);border-color:transparent}.tile.done .ic{background:var(--ok);color:#fff;font-weight:700}.tile .ic{font-weight:700;color:var(--gold)}.tile:disabled{opacity:.5;cursor:default}
 tr.mute td{color:var(--muted)}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:18px}}</style>
+<link rel="stylesheet" href="kv.css">
 <script src="config.js"></script>
+<script src="kv.js"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
   <div class="nvlogo">FRAGRANCE HUB<small>MANUFAKTUR</small></div>
   <button class="nv" id="nv-home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg><span>Produkte</span></button>
   <button class="nv plus" id="nv-neu" type="button"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Neues Produkt</span></button>
+  <button class="nv" id="nv-kv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg><span>Kostenvoranschläge</span></button>
   <button class="nv" id="nv-einst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Einstellungen</span></button>
 </nav>
 <div class="wrap">
-  <header class="top"><h1><span class="bn">FRAGRANCE HUB<small>GERMANY</small></span><span class="bs">Manufaktur · Fertigparfum für Kunden</span></h1></header>
+  <header class="top"><h1 class="logo"><span class="bn">Fragrance Hub<small>Germany</small></span></h1><span class="bs">MANUFAKTUR</span></header>
   <main id="view"><div class="empty"><h2>Wird geladen…</h2></div></main>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -290,7 +295,8 @@ function navTo(v){stack.length=1;if(v!=='home')stack.push({v});window.scrollTo(0
 const STEPS=[{k:'kunde',t:'Kunde und Produkt'},{k:'oel',t:'Duftöl und Zertifikate'},{k:'rezeptur',t:'Rezeptur'},{k:'senden',t:'Spezifikation an den Bewerter'},{k:'bewertung',t:'Sicherheitsbewertung'},{k:'cpnp',t:'CPNP-Meldung'}];
 function bar(t){return `<div class="shh"><button class="bk" type="button" id="goBack">← Zurück</button><b>${esc(t)}</b><button class="hm" type="button" id="goHome" aria-label="Start" title="Start">⌂</button></div>`}
 function render(){const el=$('#view');const v=view();
-  document.querySelectorAll('#appnav .nv').forEach(b=>b.classList.toggle('on',b.id==='nv-'+({home:'home',neu:'neu',einst:'einst'}[v.v]||'home')));
+  document.querySelectorAll('#appnav .nv').forEach(b=>b.classList.toggle('on',b.id==='nv-'+({home:'home',neu:'neu',einst:'einst',kv:'kv'}[v.v]||'home')));
+  if(v.v==='kv'){if(window.FHKV)window.FHKV.render(el,{db:FH.db,call:FH.call,toast,me:FH.me,products:()=>state.products});else el.innerHTML='<div class="empty"><h2>Kostenvoranschläge konnten nicht geladen werden</h2><p class="hint">App neu laden.</p></div>';return}
   if(v.v==='home'){el.innerHTML=viewHome();bindHome();return}
   if(v.v==='neu'){el.innerHTML=bar('Neues Produkt')+viewNew();bindCommon();bindNew();return}
   if(v.v==='einst'){el.innerHTML=bar('Einstellungen')+`<div class="card" id="pane">${viewSettings()}</div>`;bindCommon();bindSettings();return}
@@ -834,7 +840,7 @@ async function pdfLabel(p,noDl){if(!window.jspdf){toast('PDF-Bibliothek nicht ge
   const blob=doc.output('blob');if(noDl)return{fn,blob};const u=URL.createObjectURL(blob);const el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Etikett erstellt');return{fn,blob}}
 
 /* ---------- Start der App ---------- */
-document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');
+document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');document.getElementById('nv-kv').onclick=()=>navTo('kv');
 (async()=>{
   if(!await FH.login())return;
   const db=FH.db;state.db=db;render();

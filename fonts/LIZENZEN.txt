@@ -1,0 +1,3 @@
+Schriften für die PDF-Kostenvoranschläge (auf die benötigten Zeichen reduziert):
+- Ubuntu Regular/Medium – Ubuntu Font Licence 1.0
+- Cormorant Garamond SemiBold – SIL Open Font License 1.1
