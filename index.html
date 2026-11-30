@@ -117,7 +117,7 @@ details summary{cursor:pointer;font-weight:600}
 #appnav{position:fixed;z-index:30;background:var(--surface);left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
 .nvlogo{display:none}
 .nv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;font:inherit;font-size:10.5px;color:var(--muted);cursor:pointer;padding:4px 0;position:relative;-webkit-tap-highlight-color:transparent}
-.nv svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nv svg{flex:none;width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nv.on{color:var(--ink);font-weight:700}.nv.on svg{stroke:var(--gold)}
 .nv .pl{width:54px;height:54px;border-radius:18px;background:var(--nav);display:grid;place-items:center;margin-top:-30px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .nv.plus svg{stroke:#c9a24a;width:26px;height:26px;stroke-width:2.2}
@@ -649,18 +649,27 @@ function viewSettings(){const s=state.settings,A=s.alcohol||{};const f=(k,l,o={}
   <div class="box"><h3>Datenblatt des Alkohols (für die Bewerterin)</h3>${s.alcoholDoc?`<div class="file">📄 ${s.alcoholDoc.url?`<a href="${esc(s.alcoholDoc.url)}" target="_blank" rel="noopener">${esc(s.alcoholDoc.name)}</a>`:esc(s.alcoholDoc.name)}</div>`:''}
    <label class="drop">${state.busy.alc?`<span class="busy">${esc(state.busy.alc)}</span>`:(s.alcoholDoc?'Andere Datei wählen':'PDF hochladen')}<input type="file" accept=".pdf,application/pdf" id="alcUp"></label>
    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="alcSent" ${s.alcoholSent?'checked':''}>Die Bewerterin hat dieses Datenblatt bereits</label></div>
-  ${FH.me.admin?`<div class="box"><h3>Zugänge</h3><p class="hint">Nur Personen mit aktivem Zugang können die App öffnen. Sie selbst (Inhaber) sind immer aktiv.</p><div id="usList"><span class="busy">Wird geladen…</span></div></div>`:''}
+  ${FH.me.admin?`<div class="box"><h3>Zugänge</h3><p class="hint">Nur Personen mit aktivem Zugang können die App öffnen. Sie selbst (Inhaber) sind immer aktiv.</p><div id="usList"><span class="busy">Wird geladen…</span></div>
+   <h3>Zugang anlegen oder Code ändern</h3><p class="hint">Neuer Name = neuer Zugang. Bestehender Name = neuer Zugangscode für diese Person. Den Code der Person persönlich mitteilen.</p>
+   <div class="fields"><label class="f" for="usName"><span>Name</span><input id="usName" autocomplete="off" placeholder="z. B. Abdulrahman"></label>
+    <label class="f" for="usPin"><span>Zugangscode (mind. 6 Zeichen mit Ziffern)</span><input id="usPin" autocomplete="off" spellcheck="false"></label></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" type="button" id="usGen">Code erzeugen</button><button class="btn sm primary" type="button" id="usSave">Zugang speichern</button></div></div>`:''}
   <div class="box"><button class="btn sm" type="button" id="logout">Abmelden</button></div>`}
 async function loadUsers(){const el=$('#usList');if(!el)return;try{const L=await FH.call('users',{op:'list'});
   el.innerHTML=L.length?L.map(u=>`<div class="docrow"><div><b>${esc(u.name)}</b><p>${u.role==='admin'?'Inhaber':'Mitarbeiter'}</p></div><span class="pill ${u.active?'ok':'bad'}">${u.active?'aktiv':'gesperrt'}</span><button class="btn sm" type="button" data-ut="${esc(u.name)}" data-ur="${esc(u.role)}" data-ua="${u.active?0:1}">${u.active?'Sperren':'Freigeben'}</button></div>`).join(''):'<p class="hint">Keine weiteren Zugänge.</p>';
   el.querySelectorAll('[data-ut]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await FH.call('users',{op:'save',name:b.dataset.ut,role:b.dataset.ur,active:b.dataset.ua==='1'});loadUsers()}catch(e){toast(e.message||'Fehler')}})}
   catch(e){el.innerHTML=`<p class="hint">${esc(e.message||'Fehler')}</p>`}}
+function bindUserForm(){const n=$('#usName'),p=$('#usPin'),g=$('#usGen'),sv=$('#usSave');if(!sv)return;
+  g.onclick=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ',d='23456789',r=new Uint32Array(8);crypto.getRandomValues(r);let c='';for(let i=0;i<8;i++){const set=i%2?d:a;c+=set[r[i]%set.length]}p.value=c;p.focus();p.select()};
+  sv.onclick=async()=>{const name=n.value.trim(),pin=p.value.trim();if(!name){toast('Bitte einen Namen eintragen.');n.focus();return}
+    if(pin.length<6||!/\d/.test(pin)){toast('Der Code braucht mindestens 6 Zeichen und eine Ziffer.');p.focus();return}
+    sv.disabled=true;try{await FH.call('users',{op:'save',name,pin,role:'staff',active:true});toast('Zugang für '+name+' gespeichert');n.value='';p.value='';loadUsers()}catch(e){toast(e.message||'Fehler')}finally{sv.disabled=false}}}
 function bindSettings(){const s=state.settings;
   document.querySelectorAll('[data-s]').forEach(i=>i.oninput=()=>{s[i.dataset.s]=i.value;saveSettings()});
   document.querySelectorAll('[data-a]').forEach(i=>i.oninput=()=>{s.alcohol[i.dataset.a]=i.dataset.a==='ethanolWW'?(num(i.value)??i.value):i.value;saveSettings()});
   document.querySelectorAll('[data-dn]').forEach(i=>i.oninput=()=>{s.alcohol.denats[+i.dataset.dn][i.dataset.f]=i.value;saveSettings()});
   document.querySelectorAll('[data-dnrm]').forEach(b=>b.onclick=()=>{s.alcohol.denats.splice(+b.dataset.dnrm,1);saveSettings();render()});
-  loadUsers();$('#dnAdd').onclick=()=>{(s.alcohol.denats=s.alcohol.denats||[]).push({name:'',cas:'',pct:''});saveSettings();render()};
+  loadUsers();bindUserForm();$('#dnAdd').onclick=()=>{(s.alcohol.denats=s.alcohol.denats||[]).push({name:'',cas:'',pct:''});saveSettings();render()};
   const au=$('#alcUp');if(au)au.onchange=async()=>{const f=au.files&&au.files[0];au.value='';if(!f)return;state.busy.alc='Wird gespeichert…';render();try{const up=await FH.upload(f);s.alcoholDoc={id:up.id,url:up.url||'',name:f.name};s.alcoholSent=false;saveSettings();toast('Datenblatt gespeichert')}catch(e){toast('Hochladen fehlgeschlagen')}finally{delete state.busy.alc;render()}};
   const as=$('#alcSent');if(as)as.onchange=()=>{s.alcoholSent=as.checked;saveSettings()};$('#logout').onclick=()=>FH.logout()}
 
