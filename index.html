@@ -863,6 +863,10 @@ async function checkCpsr(p,buf){const c=compute(p);const txt=await cpsrText(buf)
     if(r.decl&&r.fin<=DECL)add('warn',`${r.name} (${fmt(r.fin,4)} %) liegt nicht über 0,001 %, steht aber auf „declared“.`)});
   const byN={};al.forEach(r=>byN[normName(r.name)]=r);
   c.decl.forEach(a=>{const r=byN[normName(a.name)];if(!r)add('bad',`${a.name} (${fmt(a.prod,4)} % laut App) fehlt in der Bewertung.`);else if(r.raw!==null&&Math.abs(r.raw-a.pin)>Math.max(0.0005,a.pin*0.02))add('warn',`${a.name}: im Öl laut Bewertung ${fmt(r.raw,3)} %, laut App ${fmt(a.pin,3)} %.`)});
+  /* umgekehrt: alles, was die Bewertung als deklarationspflichtig führt, muss auch in der App (und damit auf dem Etikett) stehen */
+  const inApp=new Set(c.decl.map(a=>normName(a.name)));
+  if(al.length&&!(p.allergen.items||[]).length)add('bad',`Die Bewertung enthält ${al.length} Allergene, in der App sind keine eingetragen – Etikett wäre falsch.`);
+  else al.forEach(r=>{if(r.decl&&r.fin>DECL&&!inApp.has(normName(r.name)))add('bad',`${r.name} (${fmt(r.fin,4)} %) ist laut Bewertung zu deklarieren, fehlt aber in der App und damit auf dem Etikett.`)});
   return{at:Date.now(),ok:!I.some(x=>x.lvl==='bad'),rows:al.length,items:I}}
 async function runCpsrCheck(p,buf){try{if(!buf){const r=await FH.call('drive_download',{fileId:p.cpsr.fileId},2);const b=atob(r.content||r.data);buf=new Uint8Array(b.length);for(let i=0;i<b.length;i++)buf[i]=b.charCodeAt(i)}
     p.cpsr={...(p.cpsr||{}),check:await checkCpsr(p,buf)};save(p)}catch(e){p.cpsr={...(p.cpsr||{}),check:{at:Date.now(),ok:false,unread:true,items:[{lvl:'warn',t:'Prüfung nicht möglich: '+(e.message||e)}]}};save(p)}}
