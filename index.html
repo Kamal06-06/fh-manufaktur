@@ -147,10 +147,10 @@ body.lg{padding-right:0!important}select{appearance:auto}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 @media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
-<link rel="stylesheet" href="kv.css">
-<script src="config.js"></script>
-<script src="kv.js"></script>
-<script src="kd.js"></script>
+<link rel="stylesheet" href="kv.css?v=202612012316">
+<script src="config.js?v=202612012316"></script>
+<script src="kv.js?v=202612012316"></script>
+<script src="kd.js?v=202612012316"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
@@ -203,7 +203,8 @@ const FH=(()=>{
     /* fetch statt XHR: ein Upload-Fortschritts-Listener würde einen CORS-Preflight auslösen, den Apps Script ablehnt */
     const est=Math.max(4000,body.length/150);const t0=Date.now();const tk=onp?setInterval(()=>onp(Math.min(95,Math.round((Date.now()-t0)/est*100))),400):0;
     const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),300000);let j;
-    try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ctl.signal});
+    const send=()=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ctl.signal});
+    try{let r;try{r=await send()}catch(e){if(e&&e.name==='AbortError')throw e;await new Promise(z=>setTimeout(z,2000));r=await send()}
       if(!r.ok)throw{code:'server_unavailable',message:'Server antwortet nicht ('+r.status+')'};
       try{j=await r.json()}catch(e){throw{code:'server_unavailable',message:'Antwort des Servers unlesbar'}}}
     catch(e){if(e&&e.code)throw e;throw{code:'server_unavailable',message:e&&e.name==='AbortError'?'Zeitüberschreitung beim Hochladen':'Keine Verbindung zum Server – Internet prüfen.'}}
@@ -1041,6 +1042,8 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
 })();
 })();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<script>const APP_V='202612012316';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+/* Neue Version automatisch laden – nie mit altem Stand arbeiten */
+(function(){const chk=async()=>{try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V){const busy=typeof state!=='undefined'&&state.busy&&Object.keys(state.busy).length;if(!busy)location.reload()}}catch(e){}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})()</script>
 </body>
 </html>
