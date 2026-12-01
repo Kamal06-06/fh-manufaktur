@@ -200,10 +200,14 @@ const FH=(()=>{
   /* Upload mit Fortschritt (Prozent), damit große PDFs nicht „hängend“ wirken */
   const upload=async(file,onp)=>{if(!API)throw{code:'server_unavailable',message:'Serveradresse fehlt.'};
     const body=JSON.stringify({pin:PIN,action:'upload',args:{name:file.name||'Datei',type:file.type||'application/octet-stream',data:await b64(file)}});
-    const j=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST',API);x.setRequestHeader('Content-Type','text/plain;charset=utf-8');x.timeout=300000;
-      x.upload.onprogress=e=>{if(onp&&e.lengthComputable)onp(Math.min(99,Math.round(e.loaded/e.total*100)))};
-      x.onload=()=>{if(x.status<200||x.status>=300)return no({code:'server_unavailable',message:'Server antwortet nicht ('+x.status+')'});try{ok(JSON.parse(x.responseText))}catch(e){no({code:'server_unavailable',message:'Antwort des Servers unlesbar'})}};
-      x.onerror=()=>no({code:'server_unavailable',message:'Keine Verbindung zum Server – Internet prüfen.'});x.ontimeout=()=>no({code:'server_unavailable',message:'Zeitüberschreitung beim Hochladen'});x.send(body)});
+    /* fetch statt XHR: ein Upload-Fortschritts-Listener würde einen CORS-Preflight auslösen, den Apps Script ablehnt */
+    const est=Math.max(4000,body.length/150);const t0=Date.now();const tk=onp?setInterval(()=>onp(Math.min(95,Math.round((Date.now()-t0)/est*100))),400):0;
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),300000);let j;
+    try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ctl.signal});
+      if(!r.ok)throw{code:'server_unavailable',message:'Server antwortet nicht ('+r.status+')'};
+      try{j=await r.json()}catch(e){throw{code:'server_unavailable',message:'Antwort des Servers unlesbar'}}}
+    catch(e){if(e&&e.code)throw e;throw{code:'server_unavailable',message:e&&e.name==='AbortError'?'Zeitüberschreitung beim Hochladen':'Keine Verbindung zum Server – Internet prüfen.'}}
+    finally{clearInterval(tk);clearTimeout(to)}if(onp)onp(100);
     if(j.err){if(j.err==='PIN')logout();throw{code:'tool_error',raw:j.err,message:errText(j.err)}}return{id:j.val.id,url:j.val.url}};
   const ai=async(prompt,images)=>{const im=[];for(const x of (images||[]))im.push({type:x.type||'image/jpeg',data:await b64(x)});return call('ai',{prompt,images:im},1)};
   function loginView(msg){return `<div class="card login"><div class="lg-brand">FRAGRANCE HUB<small>MANUFAKTUR</small></div>
@@ -332,7 +336,7 @@ function bindCommon(){const b=$('#goBack');if(b)b.onclick=back;const h=$('#goHom
 /* ---------- Start ---------- */
 function pcard(p){const s=STATUS[p.status]||STATUS.entwurf;
   return `<button type="button" class="pcard" data-open="${esc(p.id)}"${p.status==='registriert'?' style="border-left:5px solid var(--ok)"':''}><b>${p.status==='registriert'?'<span style="color:var(--ok)">✓</span> ':''}${esc(p.code||'—')} · ${p.marke?esc(p.marke)+' ':''}${esc(p.name||'ohne Namen')}</b><span class="pill ${s.c}">${s.t}</span><small>${esc((p.kunde||{}).firma||'kein Kunde')} · ${esc(p.oilName||'kein Duftöl')}${p.oilPct?' · '+esc(p.oilPct)+' %':''}</small></button>`}
-function groupView(list){if(!list.length)return'<div class="empty"><h2>Keine Produkte</h2><p class="hint">Mit „Neues Produkt“ beginnen.</p></div>';
+function groupView(list){if(!state.loaded)return'<div class="empty"><p class="hint">Produkte werden geladen…</p></div>';if(!list.length)return'<div class="empty"><h2>Keine Produkte</h2><p class="hint">Mit „Neues Produkt“ beginnen.</p></div>';
   const g=new Map();list.forEach(p=>{const K=p.kunde||{};const k=K.kuerzel||K.firma||'—';if(!g.has(k))g.set(k,{k,firma:K.firma||'Ohne Kunde',ort:K.ort||'',items:[],last:0});const x=g.get(k);x.items.push(p);x.last=Math.max(x.last,p.updatedAt||0)});
   const order=[...g.values()].sort((a,b)=>a.firma.localeCompare(b.firma,'de'));state.openCust=state.openCust||{};
   return order.map(c=>{c.items.sort((a,b)=>String(a.code).localeCompare(String(b.code),'de',{numeric:true}));const cnt=k=>c.items.filter(p=>p.status===k).length;
@@ -1032,7 +1036,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
   loadShop();setInterval(()=>{if(document.visibilityState==='visible')loadShop()},120000);
   db.collection('kunden').onSnapshot(qs=>{state.kunden=qs.docs.map(d=>({...d.data(),kid:d.id}));if(view().v==='kunde')refreshKundePick()},()=>{});
   db.collection('products').onSnapshot(qs=>{const local={};state.products.forEach(p=>local[p.id]=p);
-    state.products=qs.docs.map(d=>({id:d.id,data:d.data()})).filter(x=>x.data&&x.data.kind==='cpsr').map(x=>state.pending[x.id]&&local[x.id]?local[x.id]:{...merge(blank(),x.data),id:x.id}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    state.loaded=true;state.products=qs.docs.map(d=>({id:d.id,data:d.data()})).filter(x=>x.data&&x.data.kind==='cpsr').map(x=>state.pending[x.id]&&local[x.id]?local[x.id]:{...merge(blank(),x.data),id:x.id}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     const ae=document.activeElement;const typing=ae&&$('#view').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName);if(!typing)render()},e=>toast('Speicherfehler: '+e.code));
 })();
 })();
