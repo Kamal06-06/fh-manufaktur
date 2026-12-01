@@ -138,7 +138,7 @@ details summary{cursor:pointer;font-weight:600}
 <style>.login{max-width:420px;margin:8vh auto 0;display:grid;gap:14px;text-align:center}.lg-brand{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:700;letter-spacing:.14em;color:var(--gold)}.lg-brand small{display:block;font-size:12px;letter-spacing:.5em;color:var(--ink)}.login .f{text-align:left}
 body.lg{padding-right:0!important}select{appearance:auto}
 .tile.done{background:var(--ok-soft);border-color:transparent}.tile.done .ic{background:var(--ok);color:#fff;font-weight:700}.tile .ic{font-weight:700;color:var(--gold)}.tile:disabled{opacity:.5;cursor:default}
-tr.mute td{color:var(--muted)}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
+tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:18px}}</style>
 <link rel="stylesheet" href="kv.css">
 <script src="config.js"></script>
@@ -188,7 +188,14 @@ const FH=(()=>{
     doc:path=>{const [col,id]=path.split('/');return{
       onSnapshot:cb=>sub(col,rows=>{if(!rows)return;const r=rows.find(x=>x.id===id);cb({exists:!!r,data:()=>r?JSON.parse(JSON.stringify(r.data)):undefined})}),
       set:async data=>{await call('set',{col,id,data});local(col,id,data);after(col)}}}};
-  const upload=async file=>{const r=await call('upload',{name:file.name||'Datei',type:file.type||'application/octet-stream',data:await b64(file)},1);return{id:r.id,url:r.url}};
+  /* Upload mit Fortschritt (Prozent), damit große PDFs nicht „hängend“ wirken */
+  const upload=async(file,onp)=>{if(!API)throw{code:'server_unavailable',message:'Serveradresse fehlt.'};
+    const body=JSON.stringify({pin:PIN,action:'upload',args:{name:file.name||'Datei',type:file.type||'application/octet-stream',data:await b64(file)}});
+    const j=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST',API);x.setRequestHeader('Content-Type','text/plain;charset=utf-8');x.timeout=300000;
+      x.upload.onprogress=e=>{if(onp&&e.lengthComputable)onp(Math.min(99,Math.round(e.loaded/e.total*100)))};
+      x.onload=()=>{if(x.status<200||x.status>=300)return no({code:'server_unavailable',message:'Server antwortet nicht ('+x.status+')'});try{ok(JSON.parse(x.responseText))}catch(e){no({code:'server_unavailable',message:'Antwort des Servers unlesbar'})}};
+      x.onerror=()=>no({code:'server_unavailable',message:'Keine Verbindung zum Server – Internet prüfen.'});x.ontimeout=()=>no({code:'server_unavailable',message:'Zeitüberschreitung beim Hochladen'});x.send(body)});
+    if(j.err){if(j.err==='PIN')logout();throw{code:'tool_error',raw:j.err,message:errText(j.err)}}return{id:j.val.id,url:j.val.url}};
   const ai=async(prompt,images)=>{const im=[];for(const x of (images||[]))im.push({type:x.type||'image/jpeg',data:await b64(x)});return call('ai',{prompt,images:im},1)};
   function loginView(msg){return `<div class="card login"><div class="lg-brand">FRAGRANCE HUB<small>MANUFAKTUR</small></div>
     <p class="hint">Fertigparfum für Kunden · Spezifikation · Sicherheitsbewertung · CPNP</p>
@@ -256,7 +263,8 @@ function checks(p,c){const L=[];const add=(lvl,t,step)=>L.push({lvl,t,step});con
   if(!p.name)add('bad','Produktname fehlt.','kunde');
   if(!oilRef(p))add('bad','Kein Duftöl gewählt.','oel');
   if(!(p.allergen.items||[]).length)add('bad','Allergenerklärung des Duftöls fehlt – Zertifikat laden.','oel');
-  else if(!p.allergen.checked)add('warn','Allergenwerte noch nicht gegen das Original geprüft.','oel');
+  else if(!p.allergen.checked)add('warn','Werte noch nicht mit dem Original-Zertifikat verglichen (Haken in Schritt 2).','oel');
+  certIssues(p).list.forEach(t=>add('bad',t,'oel'));certDiffs(p).forEach(d=>add('bad','Zwei Lesungen unterschiedlich – '+d.t+'. Mit dem Original vergleichen, korrigieren und Haken setzen.','oel'));
   if(c.oil===null||c.oil<=0||c.oil>=100)add('bad','Ölanteil (% w/w) eingeben.','rezeptur');
   if(c.c4===null)add('bad','IFRA-Grenzwert Kategorie 4 fehlt – IFRA-Zertifikat laden.','oel');
   else if(c.oil!==null&&c.oil>c.c4+1e-9)add('bad',`Ölanteil ${fmt(c.oil,1)} % liegt über dem IFRA-Grenzwert Kategorie 4 (${fmt(c.c4,2)} %).`,'rezeptur');
@@ -442,21 +450,22 @@ function paneOel(p,c,L){const d=state.drive[p.id]||{};const busy=state.busy[p.id
   if(!state.codes&&!state.codesErr)loadCodes();
   const list=(state.codes||[]).filter(x=>q&&(x.name.toLowerCase().includes(q)||x.code.toLowerCase().includes(q)||x.fc.includes(q))).slice(0,30);
   return `<div><h2>Duftöl wählen</h2><p class="hint">Aus der Codeliste wählen – IFRA-Zertifikat und Allergenerklärung werden aus Google Drive geladen und automatisch gelesen.</p></div>
-  ${oilRef(p)?`<div class="box"><div class="head"><div><b>${esc(p.oilName||'Duftöl')}</b><p class="hint">${esc(p.oilCode||'')}${p.factoryCode?' · Werks-Nr. '+esc(p.factoryCode):' · keine Werks-Nr. – Zertifikat hochladen'}</p></div>${busy?`<span class="busy">${esc(busy)}</span>`:(p.factoryCode?`<button class="btn sm" type="button" id="reRead">Zertifikate neu lesen</button>`:'')}</div>
+  ${oilRef(p)?`<div class="box"><div class="head"><div><b>${esc(p.oilName||'Duftöl')}</b><p class="hint">${esc(p.oilCode||'')}${p.factoryCode?' · Werks-Nr. '+esc(p.factoryCode):' · keine Werks-Nr. – Zertifikat hochladen'}</p></div>${busy?`<span class="busy" data-busy="${esc(p.id+'oel')}">${esc(busy)}</span>`:(p.factoryCode&&!state.busy[p.id+'up']?`<button class="btn sm" type="button" id="reRead">Zertifikate neu lesen</button>`:'')}</div>
     ${p.certSrc?`<div class="file">📄 ${p.certSrc.url?`<a href="${esc(p.certSrc.url)}" target="_blank" rel="noopener">${esc(p.certSrc.title)}</a>`:esc(p.certSrc.title)}</div>`:''}
-    ${d.msg?`<div class="chk warn"><i>!</i><span>${esc(d.msg)}</span></div>`:''}</div>`:''}
+    ${certStatus(p)}</div>`:''}
   <label class="f" for="pickQ"><span>${oilRef(p)?'Anderes Duftöl suchen':'Duftöl suchen (Name, Artikelcode oder Werks-Nr.)'}</span><input id="pickQ" value="${esc(state.pickQ||'')}" placeholder="Avenuetus / CR-AVE / 1010019" autocomplete="off"></label>
   ${state.codesErr?`<div class="chk bad"><i>✕</i><span>${esc(state.codesErr)}</span></div>`:''}
   ${list.length?`<div style="display:grid;gap:8px">${list.map(x=>`<button type="button" class="pcard" data-pick="${esc(x.code)}"><b>${esc(x.name)}</b>${x.fc?'<span class="pill ok">Zertifikat</span>':'<span class="pill warn">ohne Werks-Nr.</span>'}<small>${esc(x.code)}${x.fc?' · '+esc(x.fc):''}</small></button>`).join('')}</div>`:''}
-  <label class="drop">${state.busy[p.id+'up']?`<span class="busy">${esc(state.busy[p.id+'up'])}</span>`:'Oder Zertifikat-PDF vom Gerät hochladen (IFRA + Allergene)'}<input type="file" accept=".pdf,application/pdf" id="certUp"></label>
+  <label class="drop">${state.busy[p.id+'up']?`<span class="busy" data-busy="${esc(p.id+'up')}">${esc(state.busy[p.id+'up'])}</span>`:'Oder Zertifikat-PDF vom Gerät hochladen (IFRA + Allergene)'}<input type="file" accept=".pdf,application/pdf" id="certUp" ${state.busy[p.id+'up']||busy?'disabled':''}></label>
+  ${d.msg&&!oilRef(p)?`<div class="chk bad"><i>✕</i><span>${esc(d.msg)}</span></div>`:''}
   <div class="box"><h3>Zertifikat für die Bewerterin</h3><p class="hint">Fassung <b>ohne Herstellernamen</b> (ausgestellt für Fragrance Hub Germany) – wird beim Senden mitgeschickt, wenn die Bewerterin dieses Öl noch nicht hat.</p>
    ${p.expertCert?`<div class="file">📄 ${p.expertCert.url?`<a href="${esc(p.expertCert.url)}" target="_blank" rel="noopener">${esc(p.expertCert.name)}</a>`:esc(p.expertCert.name)}</div>`:''}
-   <label class="drop">${state.busy[p.id+'ec']?`<span class="busy">${esc(state.busy[p.id+'ec'])}</span>`:(p.expertCert?'Andere Datei wählen':'PDF hochladen (SDS + IFRA + Allergene)')}<input type="file" accept=".pdf,application/pdf" id="ecUp"></label></div>
-  <h3>IFRA</h3><div class="fields">${field('ifra.amendment','Amendment',{num:1})}<label class="f" for="ifra4"><span class="req">Grenzwert Kategorie 4 (% Öl im Fertigprodukt)</span><input id="ifra4" class="num" inputmode="decimal" value="${esc((p.ifra.cats||{})['4']??'')}"></label></div>
+   <label class="drop">${state.busy[p.id+'ec']?`<span class="busy" data-busy="${esc(p.id+'ec')}">${esc(state.busy[p.id+'ec'])}</span>`:(p.expertCert?'Andere Datei wählen':'PDF hochladen (SDS + IFRA + Allergene)')}<input type="file" accept=".pdf,application/pdf" id="ecUp"></label></div>
+  <h3>IFRA</h3><div class="fields">${field('ifra.amendment','Amendment',{num:1})}<label class="f" for="ifra4"><span class="req">Grenzwert Kategorie 4 (% Öl im Fertigprodukt)</span><input id="ifra4" class="num ${certDiffs(p).some(d=>d.key==='ifra:4')?'flagin':''}" inputmode="decimal" value="${esc((p.ifra.cats||{})['4']??'')}">${certDiffs(p).filter(d=>d.key==='ifra:4').map(d=>`<small class="mark" style="color:var(--bad)">Zwei Lesungen: ${esc(d.t.replace(/^[^:]*:\s*/,''))} %</small>`).join('')}</label>${p.ifra.date?`<p class="mark" style="align-self:end">IFRA-Zertifikat vom ${esc(p.ifra.date)}</p>`:''}</div>
   <h3>Allergene im Duftöl</h3>
-  <div class="tblwrap"><table><thead><tr><th>Stoff</th><th>CAS</th><th class="n">% im Öl</th><th></th></tr></thead><tbody>${(p.allergen.items||[]).map((a,i)=>`<tr><td><input data-al="${i}" data-f="name" value="${esc(a.name)}" style="min-width:230px"></td><td><input class="num" data-al="${i}" data-f="cas" value="${esc(a.cas)}" style="min-width:95px"></td><td><input class="num" data-al="${i}" data-f="pct" value="${esc(a.pct)}" style="min-width:70px"></td><td><button class="btn sm" type="button" data-alrm="${i}" aria-label="Zeile löschen">×</button></td></tr>`).join('')||'<tr><td colspan="4" class="mark">Noch keine Werte – Duftöl wählen oder Zertifikat hochladen.</td></tr>'}</tbody></table></div>
+  <div class="tblwrap"><table><thead><tr><th>Stoff</th><th>CAS</th><th class="n">% im Öl</th><th></th></tr></thead><tbody>${(p.allergen.items||[]).map((a,i)=>{const fl=rowFlag(p,a,i);return `<tr data-row="${i}" class="${fl?'flag':''}" ${fl?`title="${esc(fl)}"`:''}><td><input data-al="${i}" data-f="name" value="${esc(a.name)}" style="min-width:230px"></td><td><input class="num" data-al="${i}" data-f="cas" value="${esc(a.cas)}" style="min-width:95px"></td><td><input class="num" data-al="${i}" data-f="pct" value="${esc(a.pct)}" style="min-width:70px"></td><td><button class="btn sm" type="button" data-alrm="${i}" aria-label="Zeile löschen">×</button></td></tr>${fl?`<tr class="flagnote"><td colspan="4">${esc(fl)}</td></tr>`:''}`}).join('')||'<tr><td colspan="4" class="mark">Noch keine Werte – Duftöl wählen oder Zertifikat hochladen.</td></tr>'}</tbody></table></div>
   <div><button class="btn sm" type="button" id="alAdd">+ Zeile</button> <span class="mark">${(p.allergen.items||[]).length} Stoffe${p.allergen.date?' · Stand '+esc(p.allergen.date):''}</span></div>
-  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="alOk" ${p.allergen.checked?'checked':''}>Werte mit dem Original-Zertifikat verglichen</label>${chkList(L,'oel')}`}
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="alOk" ${p.allergen.checked?'checked':''}>IFRA-Grenzwert und alle Allergenwerte mit dem Original-Zertifikat verglichen</label>${chkList(L,'oel')}`}
 
 /* 3 – Rezeptur */
 function paneRezeptur(p,c,L){const A=state.settings.alcohol||{};
@@ -549,8 +558,9 @@ function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
 /* ---------- Ereignisse ---------- */
 function bindPane(p,c,L){const pane=$('#pane');
   pane.querySelectorAll('[data-path]').forEach(el=>{el.addEventListener('input',()=>{set(p,el.dataset.path,el.value);if(el.dataset.path==='cpnp.nr'){p.cpnp.at=el.value?Date.now():0;p.status=el.value?'registriert':(p.cpsr&&p.cpsr.fileId?'bewertet':p.status)}save(p)});el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae))refreshChecks();else render()},0))});
-  const i4=$('#ifra4');if(i4)i4.addEventListener('input',()=>{p.ifra.cats={...(p.ifra.cats||{}),'4':i4.value};save(p)});
-  pane.querySelectorAll('[data-al]').forEach(el=>el.addEventListener('input',()=>{p.allergen.items[+el.dataset.al][el.dataset.f]=el.value;p.allergen.checked=false;save(p)}));
+  const soft=el=>el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae)){refreshChecks();pane.querySelectorAll('tr[data-row]').forEach(tr=>{const i=+tr.dataset.row,f=rowFlag(p,p.allergen.items[i]||{},i);tr.classList.toggle('flag',!!f);tr.title=f})}else render()},0));
+  const i4=$('#ifra4');if(i4){i4.addEventListener('input',()=>{p.ifra.cats={...(p.ifra.cats||{}),'4':i4.value};p.allergen.checked=false;save(p)});soft(i4)}
+  pane.querySelectorAll('[data-al]').forEach(el=>{el.addEventListener('input',()=>{p.allergen.items[+el.dataset.al][el.dataset.f]=el.value;p.allergen.checked=false;save(p)});soft(el)});
   pane.querySelectorAll('[data-alrm]').forEach(b=>b.onclick=()=>{p.allergen.items.splice(+b.dataset.alrm,1);save(p);render()});
   const aa=$('#alAdd');if(aa)aa.onclick=()=>{p.allergen.items.push({name:'',cas:'',pct:''});save(p);render()};
   const ao=$('#alOk');if(ao)ao.onchange=()=>{p.allergen.checked=ao.checked;save(p);render()};
@@ -558,8 +568,9 @@ function bindPane(p,c,L){const pane=$('#pane');
   const pq=$('#pickQ');if(pq)pq.oninput=()=>{state.pickQ=pq.value;clearTimeout(state.pT);state.pT=setTimeout(()=>{render();const x=$('#pickQ');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)};
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickOil(p,(state.codes||[]).find(x=>x.code===b.dataset.pick)));
   const rr=$('#reRead');if(rr)rr.onclick=()=>fetchCerts(p);
-  const ec=$('#ecUp');if(ec)ec.onchange=async()=>{const f=ec.files&&ec.files[0];ec.value='';if(!f)return;state.busy[p.id+'ec']='Wird gespeichert…';render();
-    try{const up=await FH.upload(f);p.expertCert={id:up.id,url:up.url||'',name:f.name};save(p);toast('Zertifikat gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e))}finally{delete state.busy[p.id+'ec'];render()}};
+  const ec=$('#ecUp');if(ec)ec.onchange=async()=>{const f=ec.files&&ec.files[0];ec.value='';if(!f||state.busy[p.id+'ec'])return;if(!/\.pdf$/i.test(f.name||'')&&f.type!=='application/pdf'){toast('Bitte eine PDF-Datei wählen');return}if(f.size>20*1024*1024){toast('Datei größer als 20 MB');return}
+    setBusy(p.id+'ec',`Wird hochgeladen (${(f.size/1048576).toFixed(1).replace('.',',')} MB)…`);
+    try{const up=await FH.upload(f,n=>{state.busy[p.id+'ec']=n<99?`Wird hochgeladen … ${n} %`:'Wird gespeichert…'});p.expertCert={id:up.id,url:up.url||'',name:f.name};save(p);toast('Zertifikat für die Bewerterin gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e))}finally{clearBusy(p.id+'ec');render()}};
   pane.querySelectorAll('[data-att]').forEach(cb=>cb.onchange=()=>{state.att=state.att||{};state.att[cb.dataset.att]=cb.checked;render()});
   const cu=$('#certUp');if(cu)cu.onchange=()=>{const f=cu.files&&cu.files[0];if(f)uploadCert(p,f);cu.value=''};
   const pk=$('#pkgGo');if(pk)pk.onclick=()=>buildPackage(p).catch(e=>{toast('Paket fehlgeschlagen: '+(e.message||e));delete state.busy[p.id+'pkg'];render()});
@@ -590,52 +601,126 @@ function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('Kopiert'))
 async function loadCodes(){try{const r=await FH.call('sheet_get',{spreadsheetId:CODES_SHEET,range:'C2:E3000'},3);const vals=(r&&r.values)||[];
   state.codes=vals.map(v=>({name:String(v[0]||'').trim(),code:String(v[1]||'').trim(),fc:String(v[2]||'').trim()})).filter(x=>x.name&&x.code);state.codesErr=''}
   catch(e){state.codesErr='Codeliste nicht lesbar: '+(e.message||e)}if(view().v==='oel')render()}
-function resetCerts(p){p.ifra={amendment:'',date:'',cats:{},checked:false,fileId:'',fileName:'',fileUrl:''};p.allergen={date:'',reg2023:false,items:[],checked:false,fileId:'',fileName:'',fileUrl:''};p.sds={date:'',appearance:'',fileId:'',fileName:'',fileUrl:''};p.certSrc=null}
-async function pickOil(p,x){if(!x)return;const pq=/-PQ-SH$/i.test(x.code);Object.assign(p,{oilName:x.name+(pq?' (Premium)':''),oilCode:x.code,factoryCode:x.fc});resetCerts(p);state.pickQ='';save(p);render();
+function resetCerts(p){p.ifra={amendment:'',date:'',cats:{},checked:false,fileId:'',fileName:'',fileUrl:''};p.allergen={date:'',reg2023:false,items:[],checked:false,fileId:'',fileName:'',fileUrl:''};p.sds={date:'',appearance:'',fileId:'',fileName:'',fileUrl:''};p.certSrc=null;p.certRead=null}
+async function pickOil(p,x){if(!x)return;if(state.busy[p.id+'oel']||state.busy[p.id+'up']){toast('Bitte warten – das Zertifikat wird noch gelesen');return}const pq=/-PQ-SH$/i.test(x.code);Object.assign(p,{oilName:x.name+(pq?' (Premium)':''),oilCode:x.code,factoryCode:x.fc});resetCerts(p);state.pickQ='';save(p);render();
   if(x.fc)await fetchCerts(p);else toast('Keine Werks-Nr. – Zertifikat hochladen')}
-const PROMPTS={
- ifra:`You read an IFRA Certificate of Conformity for a fragrance oil. Copy values exactly as printed; never guess; null when absent.
-Reply with only JSON: {"amendment":number|null,"date":string|null,"categories":{"1":v,"2":v,"3":v,"4":v,"5A":v,"5B":v,"5C":v,"5D":v,"6":v,"7A":v,"7B":v,"8":v,"9":v,"10A":v,"10B":v,"11A":v,"11B":v,"12":v}}
-Each v is the maximum % of this fragrance in the finished product for that IFRA category as a number, the string "no restriction" if the certificate says so, or null if not stated. A comma is a decimal separator.`,
- allergen:`You read a fragrance allergen declaration for a fragrance oil. Copy values exactly as printed; never guess.
-Reply with only JSON: {"date":string|null,"mentions_2023_1545":boolean,"items":[{"name":string,"cas":string|null,"percent":number|null}]}
-Include EVERY row, also not-detected rows (percent 0). percent = % w/w in the oil; ppm/mg/kg -> divide by 10000. A comma is a decimal separator.`,
- sds:`You read a Safety Data Sheet (SDS) of a fragrance oil. Copy values exactly as printed; never guess; null when absent.
-Reply with only JSON: {"revision_date":string|null,"appearance":string|null}`};
-const KINDS=['ifra','allergen','sds'];const KNAME={ifra:'IFRA',allergen:'Allergene',sds:'SDS'};
+/* Zertifikat lesen: die PDF wird auf dem Server als Original-PDF (alle Seiten, auch gescannte) gelesen –
+   zweimal unabhängig und gleichzeitig. Abweichungen zwischen beiden Lesungen und rechnerische Fehler werden rot markiert. */
+const CERT_PROMPT=`You read the certificate file of ONE fragrance oil. The PDF can combine several documents (Safety Data Sheet, IFRA certificate, allergen declaration, certificate of analysis) and pages can be scanned images. Read EVERY page.
+Copy every value exactly as printed: same digits, keep the decimal comma, no rounding, no calculation, no guessing. Use null for anything that is not printed.
+Reply with only JSON:
+{"product":{"name":string|null,"code":string|null},
+"fh_issued":boolean,
+"ifra":{"found":boolean,"amendment":number|null,"date":string|null,"categories":{"1":v,"2":v,"3":v,"4":v,"5A":v,"5B":v,"5C":v,"5D":v,"6":v,"7A":v,"7B":v,"8":v,"9":v,"10A":v,"10B":v,"11A":v,"11B":v,"12":v}},
+"allergen":{"found":boolean,"date":string|null,"mentions_2023_1545":boolean,"unit":string|null,"items":[{"name":string,"cas":string|null,"value":string|null}]},
+"sds":{"found":boolean,"revision_date":string|null,"appearance":string|null}}
+Rules:
+- product: the fragrance name and its product/reference number exactly as printed on the IFRA certificate or the allergen declaration (example: name "Fragrance Oil 3010218", code "3010218").
+- fh_issued: true only if the IFRA certificate and the allergen declaration are issued by Fragrance Hub Germany and no other company's name or address appears anywhere in the file.
+- ifra.categories: v = the printed maximum level for that IFRA class, as a string exactly as printed (examples: "30,8", "0", "No restriction"); null when the class is not printed. "Category 5.A" -> "5A", "Category 10.B" -> "10B".
+- allergen.mentions_2023_1545: true if the declaration covers the extended allergen list (Regulation (EU) 2023/1545 or "extended list").
+- allergen.items: one entry for EVERY row of the allergen table, in printed order, across all pages, also rows whose value is "n.d.", "not detected", "-" or "<...". name as printed; cas = all CAS numbers printed in that row, joined by ", "; value = the printed text of the value cell, exactly. unit = the unit of the value column: "%", "ppm" or "mg/kg".
+- If a document type is not in the file, set its "found" to false.`;
+const CERT_CHECK=`
+Work carefully: first locate each document in the file, then transcribe every table row by row from top to bottom, including rows that continue on the next page. Never skip, merge or reorder rows.`;
+const KINDS=['ifra','allergen','sds'];
+const IFRA_KEYS=['1','2','3','4','5A','5B','5C','5D','6','7A','7B','8','9','10A','10B','11A','11B','12'];
+const ND_RE=/^(n\.?\s*d\.?|n\/d|nd|not\s+(detected|declared|present)|nicht\s+(nachweisbar|nachgewiesen|enthalten)|absent|[-–—])$/i;
+const NR_RE=/no\s*restriction|not\s*restricted|unlimited|unrestricted|keine\s*beschr/i;
+/* gedruckter Wert -> Zahl. {n} | {n:0,nd} | {n:100,nr} | {bad} | null */
+function pval(v){if(v===null||v===undefined)return null;if(typeof v==='number')return isFinite(v)?{n:v}:{bad:String(v)};
+  const s=String(v).trim();if(!s)return null;if(ND_RE.test(s))return{n:0,nd:1};if(NR_RE.test(s))return{n:100,nr:1};
+  const lt=/^[<≤]/.test(s);let t=s.replace(/[<≤%\s]/g,'');
+  if(/^\d{1,3}(\.\d{3})+,\d+$/.test(t))t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+\.\d+$/.test(t))t=t.replace(/,/g,'');else t=t.replace(',','.');
+  if(!/^(\d+\.?\d*|\.\d+)$/.test(t))return{bad:s};return{n:parseFloat(t),lt}}
+const nstr=n=>String(+n.toPrecision(10));
+/* CAS-Prüfziffer */
+function casOk(c){const m=/^(\d{2,7})-(\d{2})-(\d)$/.exec(String(c).trim());if(!m)return false;const d=(m[1]+m[2]).split('').reverse();return d.reduce((a,x,i)=>a+(+x)*(i+1),0)%10===+m[3]}
+const casList=s=>String(s||'').split(/[,;\/\s]+/).map(x=>x.trim()).filter(x=>/\d/.test(x));
+const alName=a=>String(a.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const alKey=a=>{const c=casList(a.cas).sort().join(',');return c?c:'n:'+alName(a)};
+
+/* eine Lesung in das App-Format bringen */
+function normCert(r){if(!r||typeof r!=='object')return null;const I=r.ifra||{},A=r.allergen||{},S=r.sds||{};
+  const unit=String(A.unit||'%').toLowerCase();const div=/ppm|mg\s*\/\s*kg/.test(unit)?10000:1;
+  const cats={};const cbad=[];Object.entries(I.categories||{}).forEach(([k,v])=>{const key=String(k).replace(/^\D*(?=\d)/,'').replace(/[^0-9A-Z]/gi,'').toUpperCase();if(!IFRA_KEYS.includes(key))return;const x=pval(v);if(!x)return;if(x.bad){cbad.push(key+': '+x.bad);cats[key]=x.bad}else cats[key]=nstr(x.n)});
+  const items=(A.items||[]).filter(a=>a&&(a.name||a.cas)).map(a=>{const x=pval(a.value!==undefined?a.value:a.percent);
+    return{name:String(a.name||'').trim(),cas:casList(a.cas).join(', '),pct:x&&!x.bad?nstr(x.n/div):(x?x.bad:''),raw:a.value==null?'':String(a.value),nd:!!(x&&x.nd),lt:!!(x&&x.lt)}});
+  return{product:{name:(r.product&&r.product.name)||'',code:String((r.product&&r.product.code)||'').trim()},fh:!!r.fh_issued,
+    ifra:{found:I.found!==false&&Object.keys(cats).length>0,amendment:I.amendment??'',date:I.date??'',cats,cbad},
+    allergen:{found:A.found!==false&&items.length>0,date:A.date??'',reg:!!A.mentions_2023_1545,items},
+    sds:{found:S.found!==false,date:S.revision_date??'',appearance:S.appearance??''}}}
+
+/* zwei Lesungen vergleichen -> Liste der Abweichungen */
+function compareCert(a,b){const D=[];const f=v=>v===undefined||v===''?'—':String(v).replace('.',',');
+  if(a.ifra.found||b.ifra.found)IFRA_KEYS.forEach(k=>{const x=a.ifra.cats[k],y=b.ifra.cats[k];if((x===undefined)!==(y===undefined)||(x!==undefined&&num(x)!==num(y)))D.push({key:'ifra:'+k,t:`IFRA Kategorie ${k}: ${f(x)} / ${f(y)}`})});
+  const mb=new Map(b.allergen.items.map(i=>[alKey(i),i])),ma=new Map(a.allergen.items.map(i=>[alKey(i),i]));
+  a.allergen.items.forEach(i=>{const j=mb.get(alKey(i));if(!j)D.push({key:alKey(i),t:`${i.name}: nur in einer Lesung gefunden oder CAS unterschiedlich gelesen`});else if(num(i.pct)!==num(j.pct))D.push({key:alKey(i),t:`${i.name}: ${f(i.pct)} % / ${f(j.pct)} %`})});
+  b.allergen.items.forEach(j=>{if(!ma.has(alKey(j)))D.push({key:alKey(j),t:`${j.name} (${j.cas||'ohne CAS'}): nur in der zweiten Lesung – fehlt evtl. in der Liste`})});
+  return D}
+
+/* rechnerische Prüfung der aktuellen Werte (läuft bei jeder Änderung neu) */
+function certIssues(p){const L=[],rows={};const it=p.allergen.items||[];
+  it.forEach((a,i)=>{const r=[];const cs=casList(a.cas);cs.forEach(c=>{if(!casOk(c))r.push('CAS '+c+' ungültig (Prüfziffer)')});
+    const v=num(a.pct);if(a.pct===''||a.pct==null)r.push('Wert fehlt');else if(v===null||!/^\s*\d*[.,]?\d+\s*$/.test(String(a.pct)))r.push('Wert „'+a.pct+'“ ist keine Zahl');else if(v<0||v>100)r.push('Wert außerhalb 0–100 %');
+    if(r.length){rows[i]=r.join(' · ');L.push((a.name||'Zeile '+(i+1))+': '+r.join(', '))}});
+  const seen={};it.forEach((a,i)=>{const k=alName(a);if(seen[k]!==undefined&&a.name){rows[i]=(rows[i]?rows[i]+' · ':'')+'doppelt';L.push(a.name+': doppelt in der Liste')}seen[k]=i});
+  const sum=it.reduce((s,a)=>s+(num(a.pct)||0),0);if(sum>100)L.push('Summe der Allergene über 100 % – Einheit prüfen (ppm statt %?)');
+  if(it.length&&!p.allergen.reg2023&&it.length<50)L.push('Allergenerklärung nur mit der alten Liste ('+it.length+' Stoffe) – für neue Produkte gilt die erweiterte Liste nach VO (EU) 2023/1545. Aktuelle Erklärung beim Lieferanten anfordern.');
+  const c4=(p.ifra.cats||{})['4'];if(c4!==undefined&&c4!==''&&(num(c4)===null||num(c4)<=0))L.push('IFRA Kategorie 4 „'+c4+'“ – kein gültiger Grenzwert');
+  const CR=p.certRead;if(CR&&CR.product&&CR.product.code&&p.factoryCode&&/^\d{5,}$/.test(CR.product.code)&&CR.product.code!==String(p.factoryCode).trim())L.push(`Zertifikat gehört zu ${CR.product.code}, gewählt ist das Duftöl mit Werks-Nr. ${p.factoryCode} – falsches Zertifikat?`);
+  return{list:L,rows}}
+const certDiffs=p=>p.allergen.checked?[]:((p.certRead&&p.certRead.diffs)||[]);
+function rowFlag(p,a,i){const r=[];const is=certIssues(p).rows[i];if(is)r.push(is);const d=certDiffs(p).filter(x=>x.key===alKey(a));d.forEach(x=>r.push('Zwei Lesungen: '+x.t.replace(/^[^:]*:\s*/,'')));return r.join(' · ')}
+function certStatus(p){const CR=p.certRead,d=state.drive[p.id]||{};if(d.msg&&!state.busy[p.id+'oel'])return `<div class="chk bad"><i>✕</i><span>${esc(d.msg)}</span></div>`;if(!CR||state.busy[p.id+'oel']||state.busy[p.id+'up'])return '';
+  const n=certIssues(p).list.length+certDiffs(p).length;
+  if(n)return `<div class="chk bad"><i>✕</i><span>${n} Stelle(n) unsicher – unten rot markiert. Mit dem Original vergleichen und korrigieren.</span></div>`;
+  return `<div class="chk ok"><i>✓</i><span>${CR.twice?'Zweimal unabhängig gelesen – alle Werte stimmen überein':'Gelesen'}${p.allergen.checked?' · mit Original verglichen':''}</span></div>`}
+
+/* Datei (in Drive) lesen und Werte übernehmen */
+async function readCert(p,src,key,o={}){setBusy(key,'Liest Zertifikat (IFRA, Allergene, SDS)…');
+  const r=await FH.call('read_drive',{fileId:src.id,prompts:{a:CERT_PROMPT,b:CERT_PROMPT+CERT_CHECK}},1);const res=(r&&r.results)||{};
+  const ok=x=>x&&!x.error;const A=ok(res.a)?normCert(res.a):null,B=ok(res.b)?normCert(res.b):null;
+  if(!A&&!B)throw new Error((res.a&&res.a.error)||(res.b&&res.b.error)||'Antwort nicht lesbar');
+  const M=(A&&B)?(A.allergen.items.length>=B.allergen.items.length?A:B):(A||B),O=M===A?B:A;
+  const diffs=O?compareCert(M,O):[];
+  p=state.products.find(x=>x.id===p.id)||p; /* während des Lesens kann die Liste neu geladen worden sein */
+  Object.assign(p.ifra,{amendment:M.ifra.amendment,date:M.ifra.date,cats:M.ifra.cats,checked:false,fileId:src.id,fileName:src.title,fileUrl:src.url||''});
+  Object.assign(p.allergen,{date:M.allergen.date,reg2023:M.allergen.reg||M.allergen.items.length>=50,items:M.allergen.items.map(a=>({name:a.name,cas:a.cas,pct:a.pct,nd:a.nd})),checked:false,fileId:src.id,fileName:src.title,fileUrl:src.url||''});
+  Object.assign(p.sds,{date:M.sds.date,appearance:M.sds.appearance,fileId:src.id,fileName:src.title,fileUrl:src.url||''});
+  p.certSrc={id:src.id,title:src.title,url:src.url||''};p.certRead={at:Date.now(),twice:!!(A&&B),diffs,product:M.product,fh:M.fh,file:src.id};
+  if(o.upload){const code=M.product.code;
+    if(!oilRef(p)&&code){if(!state.codes)await loadCodes();const x=(state.codes||[]).find(c=>c.fc===code);
+      if(x)Object.assign(p,{oilName:x.name+(/-PQ-SH$/i.test(x.code)?' (Premium)':''),oilCode:x.code,factoryCode:x.fc});else Object.assign(p,{oilName:M.product.name||('Duftöl '+code),factoryCode:/^\d{5,}$/.test(code)?code:''})}
+    if(M.fh&&!p.expertCert)p.expertCert={id:src.id,url:src.url||'',name:src.title}}
+  save(p);
+  const miss=[!M.ifra.found&&'IFRA',!M.allergen.found&&'Allergene'].filter(Boolean);const iss=certIssues(p).list;
+  const parts=[`${M.allergen.items.length} Allergene`,M.ifra.cats['4']!==undefined?`IFRA Kat. 4 = ${String(M.ifra.cats['4']).replace('.',',')} %`:''].filter(Boolean).join(' · ');
+  state.drive[p.id]={msg:miss.length?'Nicht im Dokument gefunden: '+miss.join(', ')+' – fehlende Erklärung hochladen oder von Hand eintragen.':'',ok:!miss.length};
+  toast(miss.length?'Gelesen, aber '+miss.join(' und ')+' fehlt':(diffs.length||iss.length)?`Gelesen (${parts}) – ${diffs.length+iss.length} Stelle(n) rot markiert, bitte mit dem Original prüfen`:`Gelesen und doppelt bestätigt: ${parts}`)}
+
+function setBusy(k,m){state.busy[k]=m;state.busyAt=state.busyAt||{};if(!state.busyAt[k])state.busyAt[k]=Date.now();render()}
+function clearBusy(k){delete state.busy[k];if(state.busyAt)delete state.busyAt[k]}
+setInterval(()=>document.querySelectorAll('[data-busy]').forEach(el=>{const k=el.dataset.busy,t=state.busyAt&&state.busyAt[k];if(state.busy[k]&&t){const s=Math.round((Date.now()-t)/1000);el.textContent=state.busy[k]+(s>=2?' · '+s+' s':'')}}),1000);
+
 async function fetchCerts(p){const code=String(p.factoryCode||'').trim();if(!code)return;const key=p.id+'oel';state.drive[p.id]={msg:''};
-  state.busy[key]='Sucht Zertifikat '+code+' in Google Drive…';render();
+  setBusy(key,'Sucht Zertifikat '+code+'…');
   try{let pick=null;try{const reg=await FH.call('cert_lookup',{code},2);if(reg&&reg.en)pick={id:reg.en.id,title:reg.en.title,url:'https://drive.google.com/file/d/'+reg.en.id+'/view'}}catch(e){}
-    if(!pick){const r=await FH.call('drive_search',{query:`title contains '${code.replace(/'/g,"\\'")}' and mimeType = 'application/pdf' and trashed = false`,excludeContentSnippets:true,pageSize:20},3);
-      const fs=((r&&r.files)||[]).filter(f=>String(f.title||'').includes(code)&&!/Zertifikat|Etikett|CLP|Sicherheitsdatenblatt|Berechnungsprotokoll/i.test(f.title)).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
+    if(!pick){setBusy(key,'Sucht Zertifikat '+code+' in Google Drive…');const r=await FH.call('drive_search',{query:`title contains '${code.replace(/'/g,"\\'")}' and mimeType = 'application/pdf' and trashed = false`,excludeContentSnippets:true,pageSize:20},3);
+      const fs=((r&&r.files)||[]).filter(f=>String(f.title||'').includes(code)&&!/Zertifikat|Etikett|CLP|Sicherheitsdatenblatt|Berechnungsprotokoll|Kostenvoranschlag/i.test(f.title)).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
       const en=fs.filter(f=>!/de-DE|deutsch|[\s_-]de\.pdf$/i.test(f.title));const f=en[0]||fs[0];if(f)pick={id:f.id,title:f.title,url:f.viewUrl||''}}
-    if(!pick){state.drive[p.id].msg='Kein Zertifikat mit '+code+' in Google Drive gefunden – PDF hochladen.';return}
-    p.certSrc={id:pick.id,title:pick.title,url:pick.url};KINDS.forEach(k=>Object.assign(p[k],{fileId:pick.id,fileName:pick.title,fileUrl:pick.url}));save(p);
-    state.busy[key]='Liest IFRA und Allergene…';render();
-    const prompts={};KINDS.forEach(k=>prompts[k]=PROMPTS[k]+'\nThe file may combine several documents; use only the part matching this document type.');
-    const r=await FH.call('read_drive',{fileId:pick.id,prompts},1);const res=(r&&r.results)||{};const bad=[];
-    KINDS.forEach(k=>{const v=res[k];if(v&&!v.error)apply(p,k,v);else if(k!=='sds')bad.push(KNAME[k])});save(p);
-    toast(bad.length?'Nicht gelesen: '+bad.join(', ')+' – bitte von Hand eintragen':'Zertifikat gelesen – Werte mit dem Original vergleichen')}
-  catch(e){state.drive[p.id].msg='Lesen fehlgeschlagen: '+(e.message||e)}finally{delete state.busy[key];render()}}
-async function pdfPages(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const pages=[];
-  for(let i=1;i<=pdf.numPages;i++){const tc=await(await pdf.getPage(i)).getTextContent();let out='',last=null,line='';for(const it of tc.items){const y=Math.round(it.transform[5]);if(last!==null&&Math.abs(y-last)>2){out+=line+'\n';line=''}line+=(line?' ':'')+it.str;last=y}pages.push(out+line)}return{pdf,pages}}
-async function pageImages(pdf,nums){const out=[];for(const i of nums.slice(0,6)){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:2});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:ctx,viewport:vp}).promise;let q=.9,b;do{b=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));q-=.15}while(b.size>3500000&&q>.3);out.push(b)}return out}
-const PAGE_RE={ifra:/IFRA/i,allergen:/allergen|2023\/1545|ANNEX\s*III|ANHANG\s*III|Isomethyl\s*Ionone|Hydroxycitronellal/i,sds:/Safety\s+Data\s+Sheet|Sicherheitsdatenblatt/i};
-async function uploadCert(p,file){const key=p.id+'up';if(file.size>20*1024*1024){toast('Datei größer als 20 MB');return}
-  state.busy[key]='Wird gespeichert…';render();
-  try{const up=await FH.upload(file);resetCerts(p);if(!p.factoryCode)p.factoryCode=(String(file.name).match(/\b\d{7}\b/)||[''])[0];p.certSrc={id:up.id,title:file.name,url:up.url||''};p.expertCert={id:up.id,url:up.url||'',name:file.name};
-    KINDS.forEach(k=>Object.assign(p[k],{fileId:up.id,fileName:file.name,fileUrl:up.url||''}));save(p);
-    state.busy[key]='Öffnet PDF…';render();const {pdf,pages}=await pdfPages(file);
-    for(const k of KINDS){state.busy[key]='Liest '+KNAME[k]+'…';render();
-      const nums=pages.map((t,i)=>PAGE_RE[k].test(t)?i+1:0).filter(Boolean);const use=nums.length?[...new Set(nums.flatMap(n=>n<pages.length?[n,n+1]:[n]))]:pages.map((_,i)=>i+1);
-      const text=use.map(n=>`--- Seite ${n} ---\n`+pages[n-1]).join('\n\n');
-      try{const imgs=await pageImages(pdf,use);apply(p,k,await FH.ai(PROMPTS[k]+'\nThe file may combine several documents; use only the part matching this document type.\nYou get page images and an OCR text layer; trust the images for numbers.\n\nDocument text:\n'+text.slice(0,180000),imgs))}catch(e){if(k!=='sds')toast('Nicht gelesen: '+KNAME[k])}}
-    save(p);toast('Zertifikat gelesen – Werte mit dem Original vergleichen')}
-  catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e.code||e))}finally{delete state.busy[key];render()}}
-function apply(p,k,r){if(!r||typeof r!=='object')return;
-  if(k==='ifra'){p.ifra.amendment=r.amendment??'';p.ifra.date=r.date??'';const cats={};Object.entries(r.categories||{}).forEach(([a,v])=>{if(v!==null&&v!==undefined)cats[a]=String(v)});p.ifra.cats=cats}
-  if(k==='allergen'){p.allergen.date=r.date??'';p.allergen.reg2023=!!r.mentions_2023_1545;p.allergen.checked=false;p.allergen.items=(r.items||[]).map(a=>({name:String(a.name||''),cas:a.cas?String(a.cas):'',pct:a.percent==null?'':String(a.percent)}))}
-  if(k==='sds'){p.sds.date=r.revision_date??'';p.sds.appearance=r.appearance??''}}
+    if(!pick){state.drive[p.id].msg='Kein Zertifikat mit '+code+' in Google Drive gefunden – PDF vom Gerät hochladen.';return}
+    await readCert(p,pick,key)}
+  catch(e){state.drive[p.id]={msg:'Lesen fehlgeschlagen: '+(e.message||e)+' – „Zertifikate neu lesen“ tippen.'}}finally{clearBusy(key);render()}}
+
+async function uploadCert(p,file){const key=p.id+'up';
+  if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'){toast('Bitte eine PDF-Datei wählen');return}
+  if(file.size>20*1024*1024){toast('Datei größer als 20 MB – bitte kleinere PDF');return}
+  if(state.busy[key]||state.busy[p.id+'oel'])return;
+  state.drive[p.id]={msg:''};setBusy(key,`Wird hochgeladen (${(file.size/1048576).toFixed(1).replace('.',',')} MB)…`);
+  try{const mb=(file.size/1048576).toFixed(1).replace('.',',');const up=await FH.upload(file,n=>{state.busy[key]=n<99?`Wird hochgeladen (${mb} MB) … ${n} %`:'Wird in Google Drive gespeichert…'});const src={id:up.id,title:file.name,url:up.url||''};
+    await readCert(p,src,key,{upload:true})}
+  catch(e){state.drive[p.id]={msg:'Fehlgeschlagen: '+(e.message||e.code||e)+' – Datei erneut wählen.'}}finally{clearBusy(key);render()}}
 
 /* ---------- Einstellungen ---------- */
 function viewSettings(){const s=state.settings,A=s.alcohol||{};const f=(k,l,o={})=>`<label class="f" for="s_${k}"><span>${l}</span><input id="s_${k}" data-s="${k}" value="${esc(s[k]??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''}></label>`;
