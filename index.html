@@ -165,7 +165,7 @@ const FH=(()=>{
   const API=(window.FHM_CONFIG||{}).api||'';
   const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
   let PIN=ls.get('fhm_pin');const me={user:'',admin:false};
-  const ERR={PIN:'Zugangscode ist falsch.',NUR_INHABER:'Diese Funktion ist nur für den Inhaber.',AI_FEHLT:'Automatisches Auslesen ist nicht aktiviert.','Zu viele Versuche':'Zu viele Fehlversuche – bitte 10 Minuten warten.'};
+  const ERR={PIN:'Zugangscode ist falsch.',NUR_INHABER:'Diese Funktion ist nur für den Inhaber.',NUR_ENTWURF:'Nur Entwürfe können gelöscht werden – bewertete oder registrierte Produkte löscht der Inhaber.',AI_FEHLT:'Automatisches Auslesen ist nicht aktiviert.','Zu viele Versuche':'Zu viele Fehlversuche – bitte 10 Minuten warten.'};
   const errText=m=>ERR[m]||m;
   async function call(action,args,tries=3){if(!API)throw{code:'server_unavailable',message:'Serveradresse fehlt.'};let last;
     for(let i=0;i<tries;i++){try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,action,args:args||{}}),redirect:'follow'});
@@ -436,10 +436,10 @@ function viewProduct(p,c,L){const s=STATUS[p.status]||STATUS.entwurf;
     senden:p.sent?`gesendet am ${deDate(p.sent.at)} (Rev. ${esc(p.sent.rev||'1')})`:'noch nicht gesendet',bewertung:p.cpsr&&p.cpsr.fileId?`abgelegt am ${deDate(p.cpsr.at)}`:'noch keine Bewertung',cpnp:p.cpnp&&p.cpnp.nr?`Nr. ${esc(p.cpnp.nr)}`:(p.cpsr&&p.cpsr.fileId?'bereit zur Meldung':'erst nach der Bewertung')};
   return `<div class="card"><div class="head"><div><h2>${esc(p.code)} · ${esc(p.name||'ohne Namen')}</h2><p class="hint">${p.marke?'Marke '+esc(p.marke)+' · ':''}${esc((p.kunde||{}).firma||'')} · ${esc(p.typ)}</p></div><span class="pill ${s.c}">${s.t}</span></div>${shopNote(p)}</div>
   <div class="home">${STEPS.map((x,i)=>{const d=stepDone(p,c,L,x.k);const lock=(x.k==='cpnp'&&!(p.cpsr&&p.cpsr.fileId));return `<button class="tile ${d?'done':''}" type="button" data-step="${x.k}" ${lock?'disabled':''}><span class="ic">${d?'✓':i+1}</span><span class="tt"><b>${x.t}</b><span>${sub[x.k]}</span></span></button>`}).join('')}</div>
-  <div id="delZone"><button class="btn danger sm" type="button" id="btnDel">Produkt löschen</button></div>`}
+  ${(FH.me.admin||(p.status||'entwurf')==='entwurf')?'<div id="delZone"><button class="btn danger sm" type="button" id="btnDel">Produkt löschen</button></div>':''}`}
 function bindProduct(p){document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step,{id:p.id}));
   const del=$('#btnDel');if(del)del.onclick=()=>{$('#delZone').innerHTML=`<div class="confirm">„${esc(p.code)} ${esc(p.name)}“ endgültig löschen? <button class="btn sm danger" type="button" id="delYes">Ja, löschen</button><button class="btn sm" type="button" id="delNo">Abbrechen</button></div>`;
-    $('#delNo').onclick=render;$('#delYes').onclick=async()=>{try{await state.db.collection('products').doc(p.id).delete();toast('Gelöscht');home()}catch(e){toast('Löschen fehlgeschlagen')}}}}
+    $('#delNo').onclick=render;$('#delYes').onclick=async()=>{try{await state.db.collection('products').doc(p.id).delete();toast('Gelöscht');home()}catch(e){toast('Löschen fehlgeschlagen: '+(e.message||e.code||e))}}}}
 
 /* ---------- Eingabefelder ---------- */
 function get(o,path){return path.split('.').reduce((a,k)=>a==null?a:a[k],o)??''}
@@ -781,7 +781,7 @@ function bindSettings(){const s=state.settings;
   document.querySelectorAll('[data-dn]').forEach(i=>i.oninput=()=>{s.alcohol.denats[+i.dataset.dn][i.dataset.f]=i.value;saveSettings()});
   document.querySelectorAll('[data-dnrm]').forEach(b=>b.onclick=()=>{s.alcohol.denats.splice(+b.dataset.dnrm,1);saveSettings();render()});
   loadUsers();bindUserForm();$('#dnAdd').onclick=()=>{(s.alcohol.denats=s.alcohol.denats||[]).push({name:'',cas:'',pct:''});saveSettings();render()};
-  const au=$('#alcUp');if(au)au.onchange=async()=>{const f=au.files&&au.files[0];au.value='';if(!f)return;state.busy.alc='Wird gespeichert…';render();try{const up=await FH.upload(f);s.alcoholDoc={id:up.id,url:up.url||'',name:f.name};s.alcoholSent=false;saveSettings();toast('Datenblatt gespeichert')}catch(e){toast('Hochladen fehlgeschlagen')}finally{delete state.busy.alc;render()}};
+  const au=$('#alcUp');if(au)au.onchange=async()=>{const f=au.files&&au.files[0];au.value='';if(!f)return;state.busy.alc='Wird gespeichert…';render();try{const up=await FH.upload(f);s.alcoholDoc={id:up.id,url:up.url||'',name:f.name};s.alcoholSent=false;saveSettings();toast('Datenblatt gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e.code||e))}finally{delete state.busy.alc;render()}};
   const as=$('#alcSent');if(as)as.onchange=()=>{s.alcoholSent=as.checked;saveSettings()};$('#logout').onclick=()=>FH.logout()}
 
 /* ---------- PDF: PRODUCT SPECIFICATION ---------- */
