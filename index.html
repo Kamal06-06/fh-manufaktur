@@ -58,7 +58,13 @@ h1.logo{margin:0;line-height:1}
 .tile b{font-size:15.5px}.tile span{font-size:12.5px;color:var(--muted)}
 .tile.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.tile.primary span{color:var(--accent-ink);opacity:.8}
 .tile.primary .ic{background:rgba(242,223,168,.14)}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+button.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit}button.kpi:hover{border-color:var(--gold)}button.kpi.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:var(--gold-soft,#f6efdc)}
+.cbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.sendk{font-size:12.5px;padding:6px 10px}
+.klist{display:grid;gap:8px;max-height:420px;overflow:auto;padding:2px}
+.srow{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}.srow input{margin-top:3px;width:18px;height:18px;accent-color:var(--gold)}.srow small{display:block;color:var(--muted)}
+.sendbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.sendbtns .btn{justify-content:center;text-align:center}
+@media (max-width:640px){.sendbtns{grid-template-columns:1fr}}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .kpi small{display:block;font-size:12px;color:var(--muted)}.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
 .btn{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 16px;min-height:46px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}
@@ -139,7 +145,8 @@ details summary{cursor:pointer;font-weight:600}
 body.lg{padding-right:0!important}select{appearance:auto}
 .tile.done{background:var(--ok-soft);border-color:transparent}.tile.done .ic{background:var(--ok);color:#fff;font-weight:700}.tile .ic{font-weight:700;color:var(--gold)}.tile:disabled{opacity:.5;cursor:default}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
-@media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:18px}}</style>
+@media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
+@media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
 <link rel="stylesheet" href="kv.css">
 <script src="config.js"></script>
 <script src="kv.js"></script>
@@ -151,7 +158,7 @@ tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag inpu
   <button class="nv" id="nv-home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg><span>Produkte</span></button>
   <button class="nv plus" id="nv-neu" type="button"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Neues Produkt</span></button>
   <button class="nv" id="nv-kd" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18.5 14.3c1.5.9 2.5 2.6 2.5 5.7"/></svg><span>Kunden</span></button>
-  <button class="nv" id="nv-kv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg><span>Kostenvoranschläge</span></button>
+  <button class="nv" id="nv-kv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg><span class="lgt">Kostenvoranschläge</span><span class="sht">KV</span></button>
   <button class="nv" id="nv-einst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Einstellungen</span></button>
 </nav>
 <div class="wrap">
@@ -165,7 +172,7 @@ const FH=(()=>{
   const API=(window.FHM_CONFIG||{}).api||'';
   const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
   let PIN=ls.get('fhm_pin');const me={user:'',admin:false};
-  const ERR={PIN:'Zugangscode ist falsch.',NUR_INHABER:'Diese Funktion ist nur für den Inhaber.',NUR_ENTWURF:'Nur Entwürfe können gelöscht werden – bewertete oder registrierte Produkte löscht der Inhaber.',AI_FEHLT:'Automatisches Auslesen ist nicht aktiviert.','Zu viele Versuche':'Zu viele Fehlversuche – bitte 10 Minuten warten.'};
+  const ERR={PIN:'Zugangscode ist falsch.',NUR_INHABER:'Diese Funktion ist nur für den Inhaber.','Unbekannte Aktion: pkg_mail':'E-Mail-Versand ist auf dem Server noch nicht freigeschaltet – bitte vorerst ZIP oder WhatsApp nutzen.',NUR_ENTWURF:'Nur Entwürfe können gelöscht werden – bewertete oder registrierte Produkte löscht der Inhaber.',AI_FEHLT:'Automatisches Auslesen ist nicht aktiviert.','Zu viele Versuche':'Zu viele Fehlversuche – bitte 10 Minuten warten.'};
   const errText=m=>ERR[m]||m;
   async function call(action,args,tries=3){if(!API)throw{code:'server_unavailable',message:'Serveradresse fehlt.'};let last;
     for(let i=0;i<tries;i++){try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,action,args:args||{}}),redirect:'follow'});
@@ -310,6 +317,7 @@ function render(){const el=$('#view');const v=view();
   if(v.v==='kv'){if(window.FHKV)window.FHKV.render(el,{db:FH.db,call:FH.call,toast,me:FH.me,products:()=>state.products});else el.innerHTML='<div class="empty"><h2>Kostenvoranschläge konnten nicht geladen werden</h2><p class="hint">App neu laden.</p></div>';return}
   if(v.v==='home'){el.innerHTML=viewHome();bindHome();return}
   if(v.v==='neu'){el.innerHTML=bar('Neues Produkt')+viewNew();bindCommon();bindNew();return}
+  if(v.v==='ksend'){el.innerHTML=bar('Unterlagen an den Kunden')+sendView(v.k);bindCommon();bindSend(v.k);return}
   if(v.v==='einst'){el.innerHTML=bar('Einstellungen')+`<div class="card" id="pane">${viewSettings()}</div>`;bindCommon();bindSettings();return}
   const p=state.products.find(x=>x.id===v.id);if(!p){stack.length=1;render();return}
   state.cur=p.id;const c=compute(p);const L=checks(p,c);
@@ -329,20 +337,21 @@ function groupView(list){if(!list.length)return'<div class="empty"><h2>Keine Pro
   const order=[...g.values()].sort((a,b)=>a.firma.localeCompare(b.firma,'de'));state.openCust=state.openCust||{};
   return order.map(c=>{c.items.sort((a,b)=>String(a.code).localeCompare(String(b.code),'de',{numeric:true}));const cnt=k=>c.items.filter(p=>p.status===k).length;
     const parts=[['entwurf','Entwurf'],['bewerter','beim Bewerter'],['bewertet','bewertet'],['registriert','registriert']].filter(([k])=>cnt(k)).map(([k,t])=>`${cnt(k)} ${t}`);
-    const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const done=c.items.every(p=>p.status==='registriert');const open=state.q?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
+    const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const done=c.items.every(p=>p.status==='registriert');const reg=c.items.filter(p=>p.cpnp&&p.cpnp.nr);const sentAt=reg.length&&reg.every(p=>p.kundeSent)?Math.min(...reg.map(p=>p.kundeSent.at)):0;const open=(state.q||state.fst)?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
     return`<details class="cust" data-cust-k="${esc(c.k)}" ${open?'open':''} style="border:1px solid ${done?'var(--ok)':'var(--line,#e5dfd4)'};${done?'border-left:6px solid var(--ok);':''}border-radius:12px;padding:10px 12px;background:${done?'var(--ok-soft)':'var(--card,#fff)'}">
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${done?'<b style="color:var(--ok);font-size:18px;margin-right:6px">✓</b>':''}<b style="font-size:15px">${esc(c.firma)}</b> <small class="hint">· Kürzel ${esc(c.k)}${c.ort?' · '+esc(c.ort):''}</small><br><small class="hint">${c.items.length} Produkt${c.items.length>1?'e':''}: ${parts.join(' · ')}</small></span>
-      ${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}</summary>
+      <span class="cbar" style="margin:0;justify-content:flex-end">${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}${reg.length?`<button type="button" class="btn sm sendk ${sentAt?'':'primary'}" data-ksend="${esc(c.k)}">${sentAt?'✓ Unterlagen gesendet '+deDate(sentAt):'Unterlagen senden'}</button>`:''}</span></summary>
       <div style="display:grid;gap:8px;margin-top:10px">${c.items.map(pcard).join('')}</div></details>`}).join('<div style="height:8px"></div>')}
 function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).length;const q=(state.q||'').toLowerCase();
-  const list=P.filter(p=>!q||[p.code,p.name,(p.kunde||{}).firma,p.oilName].join(' ').toLowerCase().includes(q));
+  const list=P.filter(p=>(!q||[p.code,p.name,(p.kunde||{}).firma,p.oilName,p.cpnp&&p.cpnp.nr].join(' ').toLowerCase().includes(q))&&(!state.fst||p.status===state.fst));
   return `<div class="card"><div class="head"><div><h2>Fertigparfum für Kunden</h2><p class="hint">Kundendaten eingeben, Duftöl wählen (Zertifikate werden automatisch gelesen), Spezifikation an den Sicherheitsbewerter senden, Bewertung ablegen, in CPNP melden.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="cursor:pointer">${state.busy.bulk?esc(state.busy.bulk):'Bewertungen hochladen (ZIP/PDF)'}<input type="file" id="bulkUp" accept=".zip,.pdf,application/zip,application/pdf" multiple hidden></label><button class="btn primary" type="button" id="hNew">+ Neues Produkt</button></div></div>
    ${state.bulkRes?`<div class="box" style="margin-top:10px"><h3>Ergebnis des Uploads</h3>${state.bulkRes.map(r=>`<div class="chk ${r.lvl}"><i>${r.lvl==='ok'?'✓':r.lvl==='bad'?'✕':'!'}</i><span>${esc(r.t)}</span></div>`).join('')}<button class="btn sm" type="button" id="bulkClose">Schließen</button></div>`:''}
-   <div class="kpis"><div class="kpi"><small>Entwurf</small><b>${n('entwurf')}</b></div><div class="kpi"><small>Beim Bewerter</small><b>${n('bewerter')}</b></div><div class="kpi"><small>Bewertet / registriert</small><b>${n('bewertet')} / ${n('registriert')}</b></div></div></div>
+   <div class="kpis">${[['entwurf','Entwurf'],['bewerter','Beim Bewerter'],['bewertet','Bewertet'],['registriert','In CPNP registriert']].map(([k,t])=>`<button type="button" class="kpi ${state.fst===k?'on':''}" data-fst="${k}" aria-pressed="${state.fst===k}"><small>${t}</small><b>${n(k)}</b></button>`).join('')}</div>${state.fst?`<p class="hint" style="margin:8px 0 0">Filter: ${esc(STATUS[state.fst].t)} · <a href="#" id="fstOff">alle zeigen</a></p>`:''}</div>
   ${viewShop()}
   ${P.length>4?`<label class="f" for="hq"><span>Suchen</span><input id="hq" value="${esc(state.q||'')}" placeholder="Produktnummer, Name, Kunde, Duftöl"></label>`:''}
   ${groupView(list)}`}
-function bindHome(){bindShop();$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
+function bindHome(){bindShop();$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();document.querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{state.fst=state.fst===b.dataset.fst?'':b.dataset.fst;render()});const fo=$('#fstOff');if(fo)fo.onclick=e=>{e.preventDefault();state.fst='';render()};
+  document.querySelectorAll('[data-ksend]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();go('ksend',{k:b.dataset.ksend})});const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
 
 
 function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
@@ -401,21 +410,27 @@ function bindShop(){const r=$('#shopRe');if(r)r.onclick=()=>{state.shop.err='';l
 /* ---------- Neues Produkt: Kunde wählen oder anlegen ---------- */
 function viewNew(){const C=customers();const N=state.newCust||(state.newCust={firma:'',strasse:'',ort:'',land:'Deutschland',telefon:'',email:'',kuerzel:''});
   const f=(k,l,o={})=>`<label class="f" for="nc_${k}"><span class="${o.req?'req':''}">${l}</span><input id="nc_${k}" data-nc="${k}" value="${esc(N[k])}" ${o.ph?`placeholder="${esc(o.ph)}"`:''}></label>`;
-  return `${C.length?`<div class="card"><h2>Bestehender Kunde</h2><p class="hint">Die Produktnummer wird automatisch fortlaufend vergeben.</p><div style="display:grid;gap:8px">${C.map(k=>`<button type="button" class="pcard" data-cust="${esc(k.kuerzel)}"><b>${esc(k.firma)}</b><span class="pill ok">${esc(k.kuerzel)}</span><small>${esc(k.ort)} · ${k.n} Produkt(e) · nächste Nr. ${esc(nextCode(k.kuerzel))}</small></button>`).join('')}</div></div>`:''}
-  ${(()=>{const n=x=>String(x||'').toLowerCase().trim();const have=new Set(C.map(k=>n(k.firma)));const S=(state.kunden||[]).filter(k=>k.firma&&!have.has(n(k.firma))).sort((a,b)=>String(a.firma).localeCompare(String(b.firma),'de'));
-    return S.length?`<div class="card"><h2>Aus der Kundenliste</h2><p class="hint">Gespeicherte Kunden ohne Fertigparfum – wählen, Kürzel prüfen und Produkt anlegen.</p><div style="display:grid;gap:8px">${S.map(k=>`<button type="button" class="pcard" data-kl="${esc(k.kid)}"><b>${esc(k.firma)}</b><span class="pill">${esc(k.knr||'')}</span><small>${esc([k.plz,k.ort].filter(Boolean).join(' '))}${k.land?' · '+esc(k.land):''}</small></button>`).join('')}</div></div>`:''})()}
-  <div class="card"><h2>Neuer Kunde</h2><p class="hint">Der Kunde ist die verantwortliche Person (Inverkehrbringer) – seine Daten stehen in der Spezifikation und in der CPNP-Meldung.</p>
-   <div class="fields">${f('firma','Firma / Name',{req:1,ph:'Emanuel Fragrance'})}${f('strasse','Straße und Hausnummer',{req:1})}${f('ort','PLZ und Ort',{req:1})}${f('land','Land')}${f('telefon','Telefon')}${f('email','E-Mail')}
+  const n=x=>String(x||'').toLowerCase().trim();const have=new Set(C.map(k=>n(k.firma)));const S=(state.kunden||[]).filter(k=>k.firma&&!have.has(n(k.firma))).sort((a,b)=>String(a.firma).localeCompare(String(b.firma),'de'));
+  const all=C.length+S.length;const q=n(state.ncq);const hit=t=>!q||n(t).includes(q);
+  const rowsC=C.filter(k=>hit([k.firma,k.ort,k.kuerzel].join(' '))).map(k=>`<button type="button" class="pcard" data-cust="${esc(k.kuerzel)}"><b>${esc(k.firma)}</b><span class="pill ok">${esc(k.kuerzel)}</span><small>${esc(k.ort||'')}${k.ort?' · ':''}${k.n} Produkt${k.n>1?'e':''} · nächste Nr. ${esc(nextCode(k.kuerzel))}</small></button>`);
+  const rowsS=S.filter(k=>hit([k.firma,k.ort,k.plz,k.knr].join(' '))).map(k=>`<button type="button" class="pcard" data-kl="${esc(k.kid)}"><b>${esc(k.firma)}</b><span class="pill">${esc(k.knr||'')}</span><small>${esc([k.plz,k.ort].filter(Boolean).join(' '))}${k.land?' · '+esc(k.land):''} · noch kein Produkt</small></button>`);
+  const showNew=!all||state.showNewCust||N.kid||N.firma;
+  return `${all?`<div class="card"><div class="head"><div><h2>Für welchen Kunden?</h2><p class="hint">Kunde wählen – Adresse und Produktnummer werden automatisch übernommen.</p></div><button class="btn" type="button" id="ncShow">+ Neuer Kunde</button></div>
+   ${all>5?`<label class="f" for="ncq" style="margin:4px 0 10px"><span>Kunde suchen</span><input id="ncq" value="${esc(state.ncq||'')}" placeholder="Firma, Ort, Kürzel oder K-Nummer" autocomplete="off"></label>`:''}
+   <div class="klist">${rowsC.join('')}${rowsS.join('')}${rowsC.length+rowsS.length?'':'<p class="hint">Kein Kunde gefunden – unten als neuen Kunden anlegen.</p>'}</div></div>`:''}
+  ${showNew?`<div class="card" id="ncCard"><h2>${N.kid?'Kunde aus der Kundenliste':'Neuer Kunde'}</h2><p class="hint">Der Kunde ist die verantwortliche Person (Inverkehrbringer) – seine Daten stehen in der Spezifikation und in der CPNP-Meldung. Neue Kunden werden automatisch in der Kundenliste gespeichert.</p>
+   <div class="fields">${f('firma','Firma / Name',{req:1,ph:'Emanuel Fragrance'})}${f('strasse','Straße und Hausnummer',{req:1})}${f('ort','PLZ und Ort',{req:1})}${f('land','Land')}${f('telefon','Telefon / WhatsApp')}${f('email','E-Mail')}
    <label class="f" for="nc_kuerzel"><span class="req">Kürzel für Produktnummern</span><input id="nc_kuerzel" data-nc="kuerzel" value="${esc(N.kuerzel||suggestKz(N.firma))}" maxlength="5"><small class="mark">Erste Nummer: ${esc(nextCode(N.kuerzel||suggestKz(N.firma)))}</small></label></div>
-   <div><button class="btn primary" type="button" id="ncGo">Produkt für diesen Kunden anlegen</button></div></div>`}
-function bindNew(){const N=state.newCust;
+   <div><button class="btn primary" type="button" id="ncGo">Produkt für diesen Kunden anlegen</button></div></div>`:''}`}
+function bindNew(){const N=state.newCust;const sh=$('#ncShow');if(sh)sh.onclick=()=>{state.showNewCust=1;state.newCust={firma:'',strasse:'',ort:'',land:'Deutschland',telefon:'',email:'',kuerzel:''};render();const c=$('#nc_firma');if(c){c.focus();c.scrollIntoView({block:'center'})}};
+  const nq=$('#ncq');if(nq)nq.oninput=()=>{state.ncq=nq.value;clearTimeout(state.ncqT);state.ncqT=setTimeout(()=>{render();const x=$('#ncq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},200)};
   document.querySelectorAll('[data-nc]').forEach(i=>i.addEventListener('input',()=>{N[i.dataset.nc]=i.value;if(i.dataset.nc==='kuerzel')N.kuerzel=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'')}));
   const kz=$('#nc_kuerzel'),upd=()=>{const k=N.kuerzel||suggestKz(N.firma);if(kz&&document.activeElement!==kz)kz.value=k;const h=kz&&kz.parentNode.querySelector('.mark');if(h)h.textContent='Erste Nummer: '+nextCode(k)};
   const fi=$('#nc_firma');if(fi)fi.addEventListener('input',()=>{if(!N.kuerzelSet)N.kuerzel='';upd()});if(kz)kz.addEventListener('input',()=>{N.kuerzelSet=1;upd()});
   document.querySelectorAll('[data-kl]').forEach(b=>b.onclick=()=>{const k=(state.kunden||[]).find(x=>x.kid===b.dataset.kl);if(!k)return;
     state.newCust={firma:k.firma||'',strasse:k.strasse||'',ort:[k.plz,k.ort].filter(Boolean).join(' '),land:k.land||'Deutschland',telefon:k.mobil||'',email:k.email||'',kuerzel:'',kid:k.kid,knr:k.knr||''};render();const g=$('#ncGo');if(g)g.scrollIntoView({block:'center'})});
   document.querySelectorAll('[data-cust]').forEach(b=>b.onclick=()=>{const k=customers().find(x=>x.kuerzel===b.dataset.cust);if(k){const {at,n,...rest}=k;create(rest)}});
-  $('#ncGo').onclick=e=>{const k={...N};delete k.kuerzelSet;k.kuerzel=(k.kuerzel||suggestKz(k.firma)).toUpperCase();
+  const ng=$('#ncGo');if(ng)ng.onclick=e=>{const k={...N};delete k.kuerzelSet;k.kuerzel=(k.kuerzel||suggestKz(k.firma)).toUpperCase();
     if(!k.firma||!k.strasse||!k.ort){toast('Firma, Straße und PLZ/Ort eingeben');return}
     if(customers().some(c=>c.kuerzel===k.kuerzel&&c.firma.toLowerCase()!==k.firma.toLowerCase())){toast('Kürzel '+k.kuerzel+' gehört schon zu einem anderen Kunden');return}
     create(k)}}
@@ -598,8 +613,8 @@ function bindPane(p,c,L){const pane=$('#pane');
     try{const up=await FH.upload(f,n=>{state.busy[p.id+'ec']=n<99?`Wird hochgeladen … ${n} %`:'Wird gespeichert…'});p.expertCert={id:up.id,url:up.url||'',name:f.name};save(p);toast('Zertifikat für die Bewerterin gespeichert')}catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e))}finally{clearBusy(p.id+'ec');render()}};
   pane.querySelectorAll('[data-att]').forEach(cb=>cb.onchange=()=>{state.att=state.att||{};state.att[cb.dataset.att]=cb.checked;render()});
   const cu=$('#certUp');if(cu)cu.onchange=()=>{const f=cu.files&&cu.files[0];if(f)uploadCert(p,f);cu.value=''};
-  const pk=$('#pkgGo');if(pk)pk.onclick=()=>buildPackage(p).catch(e=>{toast('Paket fehlgeschlagen: '+(e.message||e));delete state.busy[p.id+'pkg'];render()});
-  const pm=$('#pkgMail');if(pm)pm.onclick=()=>copyText($('#pkgTxt').textContent);
+  document.querySelectorAll('[data-ksend]').forEach(b=>b.onclick=()=>go('ksend',{k:b.dataset.ksend}));
+
   const lb=$('#lblPdf');if(lb)lb.onclick=()=>pdfLabel(p).catch(e=>toast('Etikett fehlgeschlagen: '+(e.message||e)));
   const sp=$('#specPdf');if(sp)sp.onclick=()=>pdfSpec(p,false).catch(e=>toast('PDF fehlgeschlagen: '+(e.message||e)));
   pane.querySelectorAll('[data-sel]').forEach(cb=>cb.onchange=()=>{const ids=[...pane.querySelectorAll('[data-sel]:checked')].map(x=>x.dataset.sel);state.sel={kz:(p.kunde||{}).kuerzel,ids};render()});
@@ -867,7 +882,8 @@ async function checkCpsr(p,buf){const c=compute(p);const txt=await cpsrText(buf)
   const inApp=new Set(c.decl.map(a=>normName(a.name)));
   if(al.length&&!(p.allergen.items||[]).length)add('bad',`Die Bewertung enthält ${al.length} Allergene, in der App sind keine eingetragen – Etikett wäre falsch.`);
   else al.forEach(r=>{if(r.decl&&r.fin>DECL&&!inApp.has(normName(r.name)))add('bad',`${r.name} (${fmt(r.fin,4)} %) ist laut Bewertung zu deklarieren, fehlt aber in der App und damit auf dem Etikett.`)});
-  return{at:Date.now(),ok:!I.some(x=>x.lvl==='bad'),rows:al.length,items:I}}
+  const sizes=[...new Set((txt.match(/\b\d{1,4}(?:[.,]\d+)?\s?ml\b/gi)||[]).map(x=>x.replace(/\s/g,'').toLowerCase()))];
+  return{at:Date.now(),ok:!I.some(x=>x.lvl==='bad'),rows:al.length,items:I,sizes}}
 async function runCpsrCheck(p,buf){try{if(!buf){const r=await FH.call('drive_download',{fileId:p.cpsr.fileId},2);const b=atob(r.content||r.data);buf=new Uint8Array(b.length);for(let i=0;i<b.length;i++)buf[i]=b.charCodeAt(i)}
     p.cpsr={...(p.cpsr||{}),check:await checkCpsr(p,buf)};save(p)}catch(e){p.cpsr={...(p.cpsr||{}),check:{at:Date.now(),ok:false,unread:true,items:[{lvl:'warn',t:'Prüfung nicht möglich: '+(e.message||e)}]}};save(p)}}
 function cpsrCheckView(f){const k=f.check;if(!f.fileId)return'';if(!k)return'<div class="chk warn"><i>!</i><span>Bewertung noch nicht automatisch geprüft.</span></div><button class="btn sm" type="button" id="cpsrCheck">Bewertung jetzt prüfen</button>';
@@ -880,14 +896,52 @@ function pkgList(p){const kz=(p.kunde||{}).kuerzel;return state.products.filter(
 function pkgMail(list){const K=list[0].kunde||{};const nm=o=>[o.marke||K.firma,o.name].filter(Boolean).join(' ');
   return{subj:`Ihre Produktunterlagen und CPNP-Registrierung – ${list.map(o=>o.name||o.code).join(', ')}`,
   body:`Sehr geehrte Damen und Herren,\n\nwir freuen uns, Ihnen mitteilen zu können, dass ${list.length>1?'Ihre Produkte':'Ihr Produkt'} erfolgreich im europäischen Kosmetik-Meldeportal (CPNP) registriert ${list.length>1?'wurden':'wurde'}:\n\n${list.map(o=>`• ${o.code} ${nm(o)} – CPNP-Referenz ${o.cpnp.nr}`).join('\n')}\n\nIm Anhang erhalten Sie alle Unterlagen für Ihre Produktinformationsdatei (PIF), je Produkt sortiert:\n• Sicherheitsbewertung (CPSR)\n• Produktspezifikation\n• Etikett\n• Zertifikate des Duftöls (IFRA, Sicherheitsdatenblatt, Allergene)\n• Technisches Datenblatt des Alkohols\n\nBitte beachten Sie:\n• Als verantwortliche Person bewahren Sie die Unterlagen bitte an Ihrer Adresse auf – mindestens 10 Jahre nach Inverkehrbringen der letzten Charge.\n• Auf jeder Flasche muss die Chargennummer (Lot) angegeben sein.\n• Änderungen an Rezeptur, Etikett oder Packungsgröße erfordern eine Aktualisierung der Sicherheitsbewertung und der CPNP-Meldung – sprechen Sie uns in diesem Fall gerne an.\n\nIhre Meldungen können Sie jederzeit in Ihrem CPNP-Konto (EU Login) einsehen.\n\nFür Fragen stehen wir Ihnen gerne zur Verfügung.`}}
-function pkgView(p){const list=pkgList(p);const busy=state.busy[p.id+'pkg'];const K=p.kunde||{};
+function pkgView(p){const list=pkgList(p);const K=p.kunde||{};
   if(!list.length)return`<div class="box"><h3>Unterlagen für den Kunden</h3><p class="hint">Verfügbar, sobald mindestens ein Produkt dieses Kunden eine CPNP-Nummer hat.</p></div>`;
-  const miss=[];list.forEach(o=>{if(!(o.cpsr&&o.cpsr.fileId))miss.push(o.code+': Sicherheitsbewertung fehlt');if(o.cpsr&&o.cpsr.check&&!o.cpsr.check.ok)miss.push(o.code+': Bewertung enthält Fehler (Schritt 5)');if(!o.expertCert&&!String(o.factoryCode||'').trim())miss.push(o.code+': Öl-Zertifikat fehlt – keine Werks-Nr. und kein Zertifikat in Schritt 2')});
-  if(!state.settings.alcoholDoc)miss.push('Datenblatt des Alkohols fehlt (Einstellungen)');const m=pkgMail(list);
-  return`<div class="box"><h3>Unterlagen für den Kunden</h3><p class="hint">Ein ZIP mit allen registrierten Produkten von ${esc(K.firma)} (${list.map(o=>esc(o.code)).join(', ')}): Bewertung, Spezifikation, Etikett, Öl-Zertifikate, Alkohol-Datenblatt und Übersicht mit den CPNP-Nummern.</p>
-  ${miss.map(x=>`<div class="chk warn"><i>!</i><span>${esc(x)} – wird im Paket ausgelassen.</span></div>`).join('')}
-  <button class="btn primary" type="button" id="pkgGo" ${busy?'disabled':''}>${busy?esc(busy):'ZIP für den Kunden herunterladen'}</button>
-  <p class="hint" style="margin-top:10px">E-Mail an ${esc(K.email||'den Kunden')} – Betreff: <b>${esc(m.subj)}</b></p><pre id="pkgTxt" style="white-space:pre-wrap;font-size:12px;background:var(--soft,#f6f3ee);padding:10px;border-radius:8px">${esc(m.body)}</pre><button class="btn sm" type="button" id="pkgMail">E-Mail-Text kopieren</button></div>`}
+  const sent=list.filter(o=>o.kundeSent);
+  return`<div class="box"><h3>Unterlagen für den Kunden</h3><p class="hint">${list.length} registrierte${list.length>1?'':'s'} Produkt${list.length>1?'e':''} von ${esc(K.firma)} – Bewertung, Spezifikation, Etikett, Zertifikate und CPNP-Übersicht. Versand per E-Mail (info@fragranceshub.de), WhatsApp oder als ZIP.</p>
+  ${sent.length?`<div class="chk ok"><i>✓</i><span>${sent.length} von ${list.length} bereits gesendet – zuletzt am ${deDate(Math.max(...sent.map(o=>o.kundeSent.at)))}.</span></div>`:''}
+  <button class="btn primary" type="button" data-ksend="${esc(K.kuerzel||'')}">Unterlagen senden →</button></div>`}
+/* ---------- Unterlagen an den Kunden: Prüfung, ZIP (geteilt), E-Mail, WhatsApp, Versandnachweis ---------- */
+const PART_MAX=18*1048576;
+function kList(kz){return state.products.filter(o=>o.kunde&&o.kunde.kuerzel===kz&&o.cpnp&&o.cpnp.nr).sort((a,b)=>String(a.code).localeCompare(String(b.code),'de',{numeric:true}))}
+function sendChecks(list){const miss=[];list.forEach(o=>{if(!(o.cpsr&&o.cpsr.fileId))miss.push(['bad',o.code+': Sicherheitsbewertung fehlt']);else if(o.cpsr.check&&!o.cpsr.check.ok)miss.push(['bad',o.code+': Bewertung enthält Fehler (Schritt 5)']);
+    if(!o.expertCert&&!String(o.factoryCode||'').trim())miss.push(['warn',o.code+': kein Öl-Zertifikat hinterlegt (Schritt 2)']);
+    const sz=String(o.mengen||'').match(/\d+(?:[.,]\d+)?\s*ml/gi)||[];const ok=o.cpsr&&o.cpsr.check&&o.cpsr.check.sizes;if(ok&&ok.length&&sz.length){const miss2=sz.filter(x=>!ok.some(y=>String(y).replace(/\s/g,'').toLowerCase()===x.replace(/\s/g,'').toLowerCase()));if(miss2.length)miss.push(['warn',o.code+': Größe '+miss2.join(', ')+' steht nicht in der Bewertung'])}});
+  if(!state.settings.alcoholDoc)miss.push(['warn','Datenblatt des Alkohols fehlt (Einstellungen)']);return miss}
+function waNum(t){let d=String(t||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0'))d='49'+d.slice(1);return d.length>=9?d:''}
+function waText(list){const K=list[0].kunde||{};return `Guten Tag,\n\nIhre Produkte sind im EU-Kosmetikportal CPNP registriert:\n${list.map(o=>`• ${o.code} ${[o.marke,o.name].filter(Boolean).join(' ')} – CPNP ${o.cpnp.nr}`).join('\n')}\n\nAnbei erhalten Sie die Produktunterlagen (Sicherheitsbewertung, Spezifikation, Etikett, Zertifikate) als ZIP-Datei${''}. Bitte bewahren Sie diese als verantwortliche Person mindestens 10 Jahre auf.\n\nBei Fragen: +49 2361 4878539\n\nMit freundlichen Grüßen\nFragrance Hub Germany`}
+function sendView(kz){const all=kList(kz);if(!all.length)return`<div class="empty"><h2>Noch kein registriertes Produkt</h2><p class="hint">Unterlagen können gesendet werden, sobald ein Produkt eine CPNP-Nummer hat.</p></div>`;
+  const K=all[0].kunde||{};const S=state.ks||(state.ks={});if(S.kz!==kz)Object.assign(S,{kz,sel:Object.fromEntries(all.map(o=>[o.id,!o.kundeSent])),email:K.email||'',tel:K.telefon||'',busy:'',parts:null,wa:false});
+  if(!all.some(o=>S.sel[o.id])&&all.every(o=>o.kundeSent))all.forEach(o=>S.sel[o.id]=true);
+  const list=all.filter(o=>S.sel[o.id]);const miss=sendChecks(list);const m=list.length?pkgMail(list):null;const bad=miss.some(x=>x[0]==='bad');
+  return`<div class="card"><div class="head"><div><h2>${esc(K.firma)}</h2><p class="hint">${esc([K.strasse,K.ort,K.land].filter(Boolean).join(', '))}</p></div><span class="pill ${all.every(o=>o.kundeSent)?'ok':'warn'}">${all.filter(o=>o.kundeSent).length} / ${all.length} gesendet</span></div>
+   <h3 style="margin-top:6px">Produkte</h3>${all.map(o=>`<label class="srow"><input type="checkbox" data-ksel="${esc(o.id)}" ${S.sel[o.id]?'checked':''} ${S.busy?'disabled':''}><span><b>${esc(o.code)} · ${esc([o.marke,o.name].filter(Boolean).join(' '))}</b><small>CPNP ${esc(o.cpnp.nr)} · ${esc(o.mengen||'')}${o.kundeSent?` · ✓ gesendet am ${deDate(o.kundeSent.at)} per ${esc(o.kundeSent.via)}${o.kundeSent.to?' an '+esc(o.kundeSent.to):''}`:' · noch nicht gesendet'}</small></span></label>`).join('')}
+   <h3 style="margin-top:14px">Prüfung vor dem Versand</h3>${list.length?(miss.length?miss.map(([l,t])=>`<div class="chk ${l}"><i>${l==='bad'?'✕':'!'}</i><span>${esc(t)}${l==='bad'?' – wird nicht mitgesendet.':''}</span></div>`).join(''):'<div class="chk ok"><i>✓</i><span>Alle Unterlagen vollständig.</span></div>'):'<p class="hint">Mindestens ein Produkt wählen.</p>'}
+   <div class="fields" style="margin-top:12px"><label class="f" for="ksMail"><span>E-Mail des Kunden</span><input id="ksMail" type="email" value="${esc(S.email)}" placeholder="kunde@beispiel.de"></label><label class="f" for="ksTel"><span>WhatsApp-Nummer</span><input id="ksTel" inputmode="tel" value="${esc(S.tel)}" placeholder="+49 176 …"></label></div>
+   ${S.busy?`<div class="chk warn"><i>…</i><span>${esc(S.busy)}</span></div>`:''}
+   <div class="sendbtns"><button class="btn primary" type="button" id="ksMailGo" ${!list.length||S.busy?'disabled':''}>Per E-Mail senden</button><button class="btn" type="button" id="ksWa" ${!list.length||S.busy?'disabled':''}>Per WhatsApp senden</button><button class="btn" type="button" id="ksZip" ${!list.length||S.busy?'disabled':''}>Nur ZIP herunterladen</button></div>
+   <p class="hint" style="margin-top:8px">E-Mail: Absender info@fragranceshub.de, große Pakete werden automatisch auf mehrere E-Mails (je max. 18 MB) aufgeteilt. WhatsApp: Nachricht wird geöffnet, die ZIP-Dateien werden heruntergeladen – im Chat anhängen.</p>
+   ${S.wa?`<div class="box" style="margin-top:10px"><h3>WhatsApp</h3><p class="hint">ZIP-Dateien im Chat anhängen und senden. Danach bestätigen:</p><button class="btn primary" type="button" id="ksWaOk">Als gesendet markieren</button> <button class="btn" type="button" id="ksWaNo">Abbrechen</button></div>`:''}
+   ${m?`<details style="margin-top:12px"><summary>E-Mail-Text ansehen</summary><p class="hint">Betreff: <b>${esc(m.subj)}</b></p><pre style="white-space:pre-wrap;font-size:12px;background:var(--soft,#f6f3ee);padding:10px;border-radius:8px">${esc(m.body+'\n\nMit freundlichen Grüßen\nFragrance Hub Germany\nZertifikate & Registrierung')}</pre></details>`:''}</div>`}
+function markSent(list,via,to){const at=Date.now();list.forEach(o=>{o.kundeSent={at,via,to:to||''};(o.kundeLog=o.kundeLog||[]).push({at,via,to:to||''});save(o)})}
+function bindSend(kz){const S=state.ks;bindCommon();if(!S)return;const all=kList(kz);const sel=()=>all.filter(o=>S.sel[o.id]);
+  document.querySelectorAll('[data-ksel]').forEach(c=>c.onchange=()=>{S.sel[c.dataset.ksel]=c.checked;render()});
+  const em=$('#ksMail');if(em)em.oninput=()=>S.email=em.value.trim();const tl=$('#ksTel');if(tl)tl.oninput=()=>S.tel=tl.value.trim();
+  const ok=sel=>sel.filter(o=>o.cpsr&&o.cpsr.fileId&&!(o.cpsr.check&&!o.cpsr.check.ok));
+  const step=t=>{S.busy=t;render()};
+  const parts=async()=>{const L=ok(sel());if(!L.length)throw new Error('Keine vollständigen Produkte gewählt');return buildParts(L,step)};
+  const dl=ps=>ps.forEach((x,i)=>setTimeout(()=>{const u=URL.createObjectURL(x.blob);const a=document.createElement('a');a.href=u;a.download=x.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000)},i*700));
+  const z=$('#ksZip');if(z)z.onclick=async()=>{try{const ps=await parts();dl(ps);toast(ps.length>1?`${ps.length} ZIP-Dateien erstellt`:'ZIP erstellt')}catch(e){toast('Fehlgeschlagen: '+(e.message||e))}finally{S.busy='';render()}};
+  const mg=$('#ksMailGo');if(mg)mg.onclick=async()=>{const to=S.email;if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(to)){toast('Bitte gültige E-Mail-Adresse eingeben');$('#ksMail').focus();return}
+    const L=ok(sel());try{const ps=await parts();const m=pkgMail(L);
+      for(let i=0;i<ps.length;i++){step(`E-Mail ${i+1} von ${ps.length} wird gesendet…`);const b64=await blobB64(ps[i].blob);
+        await FH.call('pkg_mail',{to,subj:m.subj+(ps.length>1?` (Teil ${i+1} von ${ps.length})`:''),text:(i===0?m.body:`Teil ${i+1} von ${ps.length} Ihrer Produktunterlagen (${ps[i].codes.join(', ')}).`)+'\n\nMit freundlichen Grüßen\nFragrance Hub Germany\nZertifikate & Registrierung',zip:b64,name:ps[i].name,kz},1)}
+      markSent(L,'E-Mail',to);toast(`Gesendet an ${to}${ps.length>1?` (${ps.length} E-Mails)`:''}`)}catch(e){toast('Senden fehlgeschlagen: '+(e.message||e))}finally{S.busy='';render()}};
+  const wa=$('#ksWa');if(wa)wa.onclick=async()=>{const n=waNum(S.tel);if(!n){toast('Bitte WhatsApp-Nummer eingeben');$('#ksTel').focus();return}
+    const L=ok(sel());const w=window.open('https://wa.me/'+n+'?text='+encodeURIComponent(waText(L)),'_blank');try{const ps=await parts();dl(ps);S.wa=true}catch(e){toast('Fehlgeschlagen: '+(e.message||e))}finally{S.busy='';render()}};
+  const wo=$('#ksWaOk');if(wo)wo.onclick=()=>{markSent(ok(sel()),'WhatsApp',S.tel);S.wa=false;toast('Als gesendet gespeichert');render()};const wn=$('#ksWaNo');if(wn)wn.onclick=()=>{S.wa=false;render()}}
+function blobB64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)})}
 function zipStore(files){const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();const crc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
   const enc=new TextEncoder();const parts=[],cen=[];let off=0;const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
   for(const f of files){const nm=enc.encode(f.name),data=f.data,c=crc(data);const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,c,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);parts.push(new Uint8Array(h.buffer),nm,data);
@@ -897,22 +951,28 @@ async function driveBytes(id){const r=await FH.call('drive_download',{fileId:id}
 async function oilCertFiles(o){const fc=String(o.factoryCode||'').trim();const out=[];
   if(fc){try{const reg=await FH.call('cert_lookup',{code:fc},2);if(reg&&reg.en&&reg.en.id)out.push(['EN',reg.en.id]);if(reg&&reg.de&&reg.de.id)out.push(['DE',reg.de.id])}catch(e){}}
   if(!out.length&&o.expertCert&&o.expertCert.id)out.push(['',o.expertCert.id]);return out}
-async function buildPackage(p){const list=pkgList(p);if(!list.length)return;const K=p.kunde||{};const key=p.id+'pkg';const step=t=>{state.busy[key]=t;render()};const files=[],skipped=[];const safe=x=>String(x||'').replace(/[^\w.-]+/g,'_');
-  const root=safe(K.firma)+'_Produktunterlagen';const bytes=async b=>new Uint8Array(await b.arrayBuffer());
-  for(const o of list){const dir=`${root}/${o.code}_${safe(o.name||o.code)}`;step(`${o.code}: Unterlagen werden gesammelt…`);
+async function collectFiles(o,dir,skipped,bytes){const files=[];
     if(o.cpsr&&o.cpsr.fileId&&!(o.cpsr.check&&!o.cpsr.check.ok)){try{files.push({name:`${dir}/01_Sicherheitsbewertung_CPSR_${o.code}.pdf`,data:await driveBytes(o.cpsr.fileId)})}catch(e){skipped.push(o.code+' Bewertung')}}else skipped.push(o.code+' Bewertung');
     try{const r=await pdfSpec(o,true,true);files.push({name:`${dir}/02_Produktspezifikation_${o.code}_Rev${o.doc.revNo||'1'}.pdf`,data:await bytes(r.blob)})}catch(e){skipped.push(o.code+' Spezifikation')}
     try{const r=await pdfLabel(o,true);if(r)files.push({name:`${dir}/03_Etikett_${o.code}.pdf`,data:await bytes(r.blob)})}catch(e){skipped.push(o.code+' Etikett')}
-    const cl=await oilCertFiles(o);if(!cl.length)skipped.push(o.code+' Öl-Zertifikat');for(const [lg,id] of cl){try{files.push({name:`${dir}/04_Duftoel_Zertifikate_${o.code}${lg?'_'+lg:''}.pdf`,data:await driveBytes(id)})}catch(e){skipped.push(o.code+' Öl-Zertifikat '+lg)}}}
-  const A=state.settings.alcoholDoc;if(A&&A.id){step('Alkohol-Datenblatt…');try{files.push({name:`${root}/05_Alkohol_denat_Technisches_Datenblatt.pdf`,data:await driveBytes(A.id)})}catch(e){skipped.push('Alkohol-Datenblatt')}}
-  step('Übersicht wird erstellt…');const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});const T=pdfSafe;let y=20;const L=(t,fs=10,b=false,dy)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(fs);const l=d.splitTextToSize(T(t),178);d.text(l,16,y);y+=(dy||fs*0.5)*l.length};
+    const cl=await oilCertFiles(o);if(!cl.length)skipped.push(o.code+' Öl-Zertifikat');for(const [lg,id] of cl){try{files.push({name:`${dir}/04_Duftoel_Zertifikate_${o.code}${lg?'_'+lg:''}.pdf`,data:await driveBytes(id)})}catch(e){skipped.push(o.code+' Öl-Zertifikat '+lg)}}
+    return files}
+function overviewPdf(list,K){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});const T=pdfSafe;let y=20;const L=(t,fs=10,b=false,dy)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(fs);const l=d.splitTextToSize(T(t),178);d.text(l,16,y);y+=(dy||fs*0.5)*l.length};
   L('Übersicht Produktunterlagen und CPNP-Registrierung',15,true,9);L(`Verantwortliche Person: ${K.firma}, ${K.strasse}, ${K.ort}, ${K.land||'Deutschland'}`,9.5,false,8);L('CPNP-Registrierung',12,true,7);
   list.forEach(o=>L(`${o.code}  ${[o.marke||K.firma,o.name].filter(Boolean).join(' ')}  –  CPNP-Referenz ${o.cpnp.nr}${o.cpnp.at?'  –  gemeldet am '+deDate(o.cpnp.at):''}`,9.5,false,5.5));y+=2;
   L('Die Meldungen sind jederzeit in Ihrem CPNP-Konto (EU Login) einsehbar.',9,false,9);L('Wichtige Hinweise',12,true,7);
   ['• Die Produktinformationsdatei (PIF) ist an Ihrer Adresse aufzubewahren – mindestens 10 Jahre nach Inverkehrbringen der letzten Charge (Art. 11 VO (EG) Nr. 1223/2009).','• Auf jeder Flasche muss die Chargennummer (Lot) angegeben sein.','• Änderungen an Rezeptur, Etikett oder Packungsgröße erfordern eine Aktualisierung der Sicherheitsbewertung und der CPNP-Meldung.'].forEach(t=>L(t,9.5,false,5.5));
-  files.unshift({name:`${root}/00_Uebersicht_CPNP_Registrierung.pdf`,data:new Uint8Array(d.output('arraybuffer'))});
-  step('ZIP wird erstellt…');const z=zipStore(files);const u=URL.createObjectURL(z);const a=document.createElement('a');a.href=u;a.download=root+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
-  delete state.busy[key];render();toast(skipped.length?`ZIP erstellt – ausgelassen: ${skipped.join(', ')}`:`ZIP erstellt (${files.length} Dateien)`);return{blob:z,files:files.length,skipped}}
+  return new Uint8Array(d.output('arraybuffer'))}
+async function buildParts(list,step){const K=list[0].kunde||{};const safe=x=>String(x||'').replace(/[^\w.-]+/g,'_');const root=safe(K.firma)+'_Produktunterlagen';const bytes=async b=>new Uint8Array(await b.arrayBuffer());const skipped=[];
+  const per=[];for(const o of list){step(`${o.code}: Unterlagen werden gesammelt…`);const fs=await collectFiles(o,`${root}/${o.code}_${safe(o.name||o.code)}`,skipped,bytes);per.push({o,fs,size:fs.reduce((a,f)=>a+f.data.length,0)})}
+  const common=[];const A=state.settings.alcoholDoc;if(A&&A.id){step('Alkohol-Datenblatt…');try{common.push({name:`${root}/05_Alkohol_denat_Technisches_Datenblatt.pdf`,data:await driveBytes(A.id)})}catch(e){skipped.push('Alkohol-Datenblatt')}}
+  step('Übersicht wird erstellt…');const ov={name:`${root}/00_Uebersicht_CPNP_Registrierung.pdf`,data:overviewPdf(list,K)};
+  const groups=[];let cur=null;const base=ov.data.length+common.reduce((a,f)=>a+f.data.length,0);
+  for(const x of per){if(!cur||cur.size+x.size>PART_MAX-(groups.length?ov.data.length:base)){cur={items:[],size:0};groups.push(cur)}cur.items.push(x);cur.size+=x.size}
+  step('ZIP wird erstellt…');const out=groups.map((g,i)=>{const files=[ov,...(i===0?common:[]),...g.items.flatMap(x=>x.fs)];const codes=g.items.map(x=>x.o.code);
+    const nm=groups.length>1?`${root}_Teil${i+1}_${codes[0]}${codes.length>1?'-'+codes[codes.length-1].split('-').pop():''}.zip`:root+'.zip';return{name:nm,blob:zipStore(files),codes}});
+  if(skipped.length)toast('Ausgelassen: '+skipped.join(', '));return out}
+async function buildPackage(p){const ps=await buildParts(pkgList(p),()=>{});return ps[0]}
 
 /* ---------- Mehrere Bewertungen auf einmal (ZIP oder PDFs) ---------- */
 async function unzipPdfs(u8){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);let e=-1;for(let i=u8.length-22;i>=0;i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}if(e<0)throw new Error('Keine gültige ZIP-Datei');
