@@ -59,6 +59,7 @@ h1.logo{margin:0;line-height:1}
 .tile.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.tile.primary span{color:var(--accent-ink);opacity:.8}
 .tile.primary .ic{background:rgba(242,223,168,.14)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.chk.todo{background:var(--soft,#f4f1ea);color:var(--muted,#5d6272)}.chk.todo i{color:var(--muted,#5d6272)}input.need{border-color:#c0392b!important;box-shadow:0 0 0 3px rgba(192,57,43,.12)}
 button.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit}button.kpi:hover{border-color:var(--gold)}button.kpi.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:var(--gold-soft,#f6efdc)}
 .cbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.sendk{font-size:12.5px;padding:6px 10px}
 .klist{display:grid;gap:8px;max-height:420px;overflow:auto;padding:2px}
@@ -147,10 +148,10 @@ body.lg{padding-right:0!important}select{appearance:auto}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 @media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
-<link rel="stylesheet" href="kv.css?v=202612012316">
-<script src="config.js?v=202612012316"></script>
-<script src="kv.js?v=202612012316"></script>
-<script src="kd.js?v=202612012316"></script>
+<link rel="stylesheet" href="kv.css?v=202612012321">
+<script src="config.js?v=202612012321"></script>
+<script src="kv.js?v=202612012321"></script>
+<script src="kd.js?v=202612012321"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
@@ -271,10 +272,10 @@ const oilRef=p=>String(p.factoryCode||p.oilCode||'').trim();
 const recipeSig=p=>JSON.stringify([num(p.oilPct),oilRef(p),(p.allergen.items||[]).map(a=>[a.name,a.pct])]);
 
 /* ---------- Prüfung vor dem Versand ---------- */
-function checks(p,c){const L=[];const add=(lvl,t,step)=>L.push({lvl,t,step});const K=p.kunde||{};
-  if(!K.firma||!K.strasse||!K.ort)add('bad','Kundendaten unvollständig (Firma, Straße, PLZ/Ort).','kunde');
+function checks(p,c){const L=[];const add=(lvl,t,step,f)=>L.push({lvl,t,step,f});const K=p.kunde||{};
+  [['firma','Firma / Name'],['strasse','Straße und Hausnummer'],['ort','PLZ und Ort']].forEach(([k,t])=>{if(!String(K[k]||'').trim())add('bad',t+' des Kunden fehlt.','kunde','kunde.'+k)});
   if(!p.code)add('bad','Produktnummer fehlt.','kunde');
-  if(!p.name)add('bad','Produktname fehlt.','kunde');
+  if(!String(p.name||'').trim())add('bad','Produktname fehlt.','kunde','name');
   if(!oilRef(p))add('bad','Kein Duftöl gewählt.','oel');
   if(!(p.allergen.items||[]).length)add('bad','Allergenerklärung des Duftöls fehlt – Zertifikat laden.','oel');
   else if(!p.allergen.checked)add('warn','Werte noch nicht mit dem Original-Zertifikat verglichen (Haken in Schritt 2).','oel');
@@ -331,7 +332,10 @@ function render(){const el=$('#view');const v=view();
   el.innerHTML=bar(STEPS.find(s=>s.k===v.v).t)+`<div class="card" id="pane">${fn(p,c,L)}</div>${nextBtn(v.v)}`;bindCommon();bindPane(p,c,L)}
 function nextBtn(k){const i=STEPS.findIndex(s=>s.k===k);const n=STEPS[i+1];return n?`<button class="btn" type="button" id="goNext">Weiter: ${esc(n.t)} →</button>`:''}
 function bindCommon(){const b=$('#goBack');if(b)b.onclick=back;const h=$('#goHome');if(h)h.onclick=home;
-  const n=$('#goNext');if(n)n.onclick=()=>{const i=STEPS.findIndex(s=>s.k===view().v);stack.pop();go(STEPS[i+1].k,{id:state.cur})};
+  const n=$('#goNext');if(n)n.onclick=()=>{const k=view().v;const i=STEPS.findIndex(s=>s.k===k);const p=curP();state.tried=state.tried||{};
+    const miss=p?checks(p,compute(p)).filter(x=>x.step===k&&x.f):[];
+    if(miss.length&&!state.tried[state.cur+k]){state.tried[state.cur+k]=1;render();const el=document.querySelector(`[data-path="${miss[0].f}"]`);if(el){el.focus();el.scrollIntoView({block:'center',behavior:'smooth'})}toast('Bitte noch eintragen: '+miss.map(x=>x.t.replace(/ fehlt\.$/,'')).join(', '));return}
+    stack.pop();go(STEPS[i+1].k,{id:state.cur})};
   document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>go('produkt',{id:b.dataset.open}))}
 
 /* ---------- Start ---------- */
@@ -466,9 +470,11 @@ function get(o,path){return path.split('.').reduce((a,k)=>a==null?a:a[k],o)??''}
 function set(o,path,v){const ks=path.split('.');let a=o;ks.slice(0,-1).forEach(k=>{a=a[k]=a[k]||{}});a[ks.at(-1)]=v}
 function field(path,label,o={}){const p=curP();const v=get(p,path);const id='f_'+path.replace(/\./g,'_');
   if(o.opts)return `<label class="f" for="${id}"><span>${label}</span><select id="${id}" data-path="${path}">${o.opts.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
-  return `<label class="f" for="${id}"><span class="${o.req?'req':''}">${label}</span><input id="${id}" class="${o.num?'num':''}" data-path="${path}" value="${esc(v)}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.num?'inputmode="decimal"':''} ${o.ro?'readonly':''}>${o.help?`<small class="mark">${o.help}</small>`:''}</label>`}
-const chkList=(L,k)=>{const x=L.filter(i=>!k||i.step===k);return `<div id="chkBox" data-k="${k||''}">`+(x.length?`<div class="checks">${x.map(i=>`<div class="chk ${i.lvl}"><i>${i.lvl==='ok'?'✓':i.lvl==='warn'?'!':'✕'}</i><span>${esc(i.t)}</span></div>`).join('')}</div>`:'')+'</div>'};
-function refreshChecks(){const b=$('#chkBox'),p=curP();if(!b||!p)return;const k=b.dataset.k||'';b.outerHTML=chkList(checks(p,compute(p)),k)}
+  const need=o.req&&!String(v||'').trim()&&state.tried&&Object.keys(state.tried).some(t=>t.startsWith(state.cur)&&state.tried[t]);
+  return `<label class="f" for="${id}"><span class="${o.req?'req':''}">${label}</span><input id="${id}" class="${o.num?'num':''}${need?' need':''}" data-path="${path}" value="${esc(v)}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.num?'inputmode="decimal"':''} ${o.ro?'readonly':''}>${o.help?`<small class="mark">${o.help}</small>`:''}</label>`}
+const chkList=(L,k)=>{const x=L.filter(i=>!k||i.step===k);const tried=state.tried&&state.tried[state.cur+k];const todo=x.filter(i=>i.f&&!tried),rest=x.filter(i=>!(i.f&&!tried));
+  return `<div id="chkBox" data-k="${k||''}">`+(x.length?`<div class="checks">${todo.length?`<div class="chk todo"><i>○</i><span>Noch einzutragen: ${todo.map(i=>esc(i.t.replace(/ fehlt\.$/,''))).join(', ')}</span></div>`:''}${rest.map(i=>`<div class="chk ${i.lvl}"><i>${i.lvl==='ok'?'✓':i.lvl==='warn'?'!':'✕'}</i><span>${esc(i.t)}</span></div>`).join('')}</div>`:'')+'</div>'};
+function refreshChecks(){const b=$('#chkBox'),p=curP();if(!b||!p)return;document.querySelectorAll('input.need').forEach(i=>{if(i.value.trim())i.classList.remove('need')});const k=b.dataset.k||'';b.outerHTML=chkList(checks(p,compute(p)),k)}
 
 /* 1 – Kunde und Produkt */
 function kundePick(p){const K=p.kunde||{};const list=(state.kunden||[]).slice().sort((a,b)=>String(a.firma).localeCompare(String(b.firma),'de'));
@@ -486,7 +492,7 @@ function bindKundePick(p){const sel=$('#kSel');if(sel)sel.onchange=()=>{const k=
 function paneKunde(p,c,L){return `<div><h2>Kunde (verantwortliche Person)</h2><p class="hint">Diese Daten erscheinen in der Spezifikation und in der CPNP-Meldung.</p></div>${kundePick(p)}
   <div class="fields">${field('kunde.firma','Firma / Name',{req:1})}${field('kunde.strasse','Straße und Hausnummer',{req:1})}${field('kunde.ort','PLZ und Ort',{req:1})}${field('kunde.land','Land')}${field('kunde.telefon','Telefon')}${field('kunde.email','E-Mail')}</div>
   <h3>Produkt</h3>
-  <div class="fields">${field('code','Produktnummer',{ro:1,help:'automatisch vergeben, eindeutig'})}${field('marke','Marke / Handelsname des Kunden',{ph:(p.kunde||{}).firma||'',help:'leer = Firmenname des Kunden'})}${field('name','Produktname (wie auf dem Etikett)',{req:1,ph:p.code})}${field('typ','Produktart',{opts:TYPES})}
+  <div class="fields">${field('code','Produktnummer',{ro:1,help:'automatisch vergeben, eindeutig'})}${field('marke','Marke / Handelsname des Kunden',{ph:(p.kunde||{}).firma||'',help:'leer = Firmenname des Kunden'})}${field('name','Produktname (wie auf dem Etikett)',{req:1,ph:'z. B. Oud Royal'})}${field('typ','Produktart',{opts:TYPES})}
    ${field('duft','Duftrichtung (für die Beschreibung)',{ph:'Floral, Sweet, Spicy, Oriental'})}${field('mengen','Füllmengen')}${field('farbe','Farbe',{ph:'Yellow to dark yellow'})}${field('pumpe','Pumpe und Kappe (Modell)',{ph:'FEA 15, PE/PP'})}</div>${chkList(L,'kunde')}`}
 
 /* 2 – Duftöl und Zertifikate */
@@ -602,7 +608,7 @@ function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
 /* ---------- Ereignisse ---------- */
 function bindPane(p,c,L){const pane=$('#pane');
   if($('#kPick'))bindKundePick(p);
-  pane.querySelectorAll('[data-path]').forEach(el=>{el.addEventListener('input',()=>{set(p,el.dataset.path,el.value);if(el.dataset.path==='cpnp.nr'){p.cpnp.at=el.value?Date.now():0;p.status=el.value?'registriert':(p.cpsr&&p.cpsr.fileId?'bewertet':p.status)}save(p)});el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae))refreshChecks();else render()},0))});
+  pane.querySelectorAll('[data-path]').forEach(el=>{el.addEventListener('input',()=>{set(p,el.dataset.path,el.value);if(el.dataset.path==='cpnp.nr'){p.cpnp.at=el.value?Date.now():0;p.status=el.value?'registriert':(p.cpsr&&p.cpsr.fileId?'bewertet':p.status)}save(p);clearTimeout(state.rcT);state.rcT=setTimeout(refreshChecks,350)});el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae))refreshChecks();else render()},0))});
   const soft=el=>el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae)){refreshChecks();pane.querySelectorAll('tr[data-row]').forEach(tr=>{const i=+tr.dataset.row,f=rowFlag(p,p.allergen.items[i]||{},i);tr.classList.toggle('flag',!!f);tr.title=f})}else render()},0));
   const i4=$('#ifra4');if(i4){i4.addEventListener('input',()=>{p.ifra.cats={...(p.ifra.cats||{}),'4':i4.value};p.allergen.checked=false;save(p)});soft(i4)}
   pane.querySelectorAll('[data-al]').forEach(el=>{el.addEventListener('input',()=>{p.allergen.items[+el.dataset.al][el.dataset.f]=el.value;p.allergen.checked=false;save(p)});soft(el)});
@@ -1042,7 +1048,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
 })();
 })();
 </script>
-<script>const APP_V='202612012316';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+<script>const APP_V='202612012321';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 /* Neue Version automatisch laden – nie mit altem Stand arbeiten */
 (function(){const chk=async()=>{try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V){const busy=typeof state!=='undefined'&&state.busy&&Object.keys(state.busy).length;if(!busy)location.reload()}}catch(e){}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})()</script>
 </body>
