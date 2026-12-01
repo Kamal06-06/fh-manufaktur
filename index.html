@@ -143,12 +143,14 @@ tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag inpu
 <link rel="stylesheet" href="kv.css">
 <script src="config.js"></script>
 <script src="kv.js"></script>
+<script src="kd.js"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
   <div class="nvlogo">FRAGRANCE HUB<small>MANUFAKTUR</small></div>
   <button class="nv" id="nv-home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg><span>Produkte</span></button>
   <button class="nv plus" id="nv-neu" type="button"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Neues Produkt</span></button>
+  <button class="nv" id="nv-kd" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18.5 14.3c1.5.9 2.5 2.6 2.5 5.7"/></svg><span>Kunden</span></button>
   <button class="nv" id="nv-kv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg><span>Kostenvoranschläge</span></button>
   <button class="nv" id="nv-einst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Einstellungen</span></button>
 </nav>
@@ -228,7 +230,7 @@ const STATUS={entwurf:{t:'Entwurf',c:'warn'},bewerter:{t:'Beim Sicherheitsbewert
 const TYPES=['Eau de Parfum','Extrait de Parfum','Eau de Toilette','Eau de Cologne','Roll-on','Body Mist','Haarparfum'];
 const ROLL=p=>/roll/i.test(String(p.typ||''));
 const DECL=0.001; // Leave-on: Allergene > 0,001 % deklarieren (VO 1223/2009 Anhang III)
-const state={settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),products:[],codes:null,codesErr:'',pickQ:'',drive:{},busy:{},pending:{},db:null,newCust:null};
+const state={settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),products:[],codes:null,codesErr:'',pickQ:'',drive:{},busy:{},pending:{},db:null,newCust:null,kunden:[]};
 
 function blank(){return{kind:'cpsr',status:'entwurf',
   kunde:{firma:'',strasse:'',ort:'',land:'Deutschland',telefon:'',email:'',kuerzel:''},
@@ -303,7 +305,8 @@ function navTo(v){stack.length=1;if(v!=='home')stack.push({v});window.scrollTo(0
 const STEPS=[{k:'kunde',t:'Kunde und Produkt'},{k:'oel',t:'Duftöl und Zertifikate'},{k:'rezeptur',t:'Rezeptur'},{k:'senden',t:'Spezifikation an den Bewerter'},{k:'bewertung',t:'Sicherheitsbewertung'},{k:'cpnp',t:'CPNP-Meldung'}];
 function bar(t){return `<div class="shh"><button class="bk" type="button" id="goBack">← Zurück</button><b>${esc(t)}</b><button class="hm" type="button" id="goHome" aria-label="Start" title="Start">⌂</button></div>`}
 function render(){const el=$('#view');const v=view();
-  document.querySelectorAll('#appnav .nv').forEach(b=>b.classList.toggle('on',b.id==='nv-'+({home:'home',neu:'neu',einst:'einst',kv:'kv'}[v.v]||'home')));
+  document.querySelectorAll('#appnav .nv').forEach(b=>b.classList.toggle('on',b.id==='nv-'+({home:'home',neu:'neu',einst:'einst',kv:'kv',kd:'kd'}[v.v]||'home')));
+  if(v.v==='kd'){if(window.FHKD)window.FHKD.render(el,{db:FH.db,call:FH.call,upload:FH.upload,toast,me:FH.me,products:()=>state.products,openKV:k=>{window.FHKV.newFor(k);navTo('kv')},openKVid:id=>{window.FHKV.openId(id);navTo('kv')},openProduct:id=>{stack.length=1;go('produkt',{id})}});else el.innerHTML='<div class="empty"><h2>Kundenliste konnte nicht geladen werden</h2><p class="hint">App neu laden.</p></div>';return}
   if(v.v==='kv'){if(window.FHKV)window.FHKV.render(el,{db:FH.db,call:FH.call,toast,me:FH.me,products:()=>state.products});else el.innerHTML='<div class="empty"><h2>Kostenvoranschläge konnten nicht geladen werden</h2><p class="hint">App neu laden.</p></div>';return}
   if(v.v==='home'){el.innerHTML=viewHome();bindHome();return}
   if(v.v==='neu'){el.innerHTML=bar('Neues Produkt')+viewNew();bindCommon();bindNew();return}
@@ -399,6 +402,8 @@ function bindShop(){const r=$('#shopRe');if(r)r.onclick=()=>{state.shop.err='';l
 function viewNew(){const C=customers();const N=state.newCust||(state.newCust={firma:'',strasse:'',ort:'',land:'Deutschland',telefon:'',email:'',kuerzel:''});
   const f=(k,l,o={})=>`<label class="f" for="nc_${k}"><span class="${o.req?'req':''}">${l}</span><input id="nc_${k}" data-nc="${k}" value="${esc(N[k])}" ${o.ph?`placeholder="${esc(o.ph)}"`:''}></label>`;
   return `${C.length?`<div class="card"><h2>Bestehender Kunde</h2><p class="hint">Die Produktnummer wird automatisch fortlaufend vergeben.</p><div style="display:grid;gap:8px">${C.map(k=>`<button type="button" class="pcard" data-cust="${esc(k.kuerzel)}"><b>${esc(k.firma)}</b><span class="pill ok">${esc(k.kuerzel)}</span><small>${esc(k.ort)} · ${k.n} Produkt(e) · nächste Nr. ${esc(nextCode(k.kuerzel))}</small></button>`).join('')}</div></div>`:''}
+  ${(()=>{const n=x=>String(x||'').toLowerCase().trim();const have=new Set(C.map(k=>n(k.firma)));const S=(state.kunden||[]).filter(k=>k.firma&&!have.has(n(k.firma))).sort((a,b)=>String(a.firma).localeCompare(String(b.firma),'de'));
+    return S.length?`<div class="card"><h2>Aus der Kundenliste</h2><p class="hint">Gespeicherte Kunden ohne Fertigparfum – wählen, Kürzel prüfen und Produkt anlegen.</p><div style="display:grid;gap:8px">${S.map(k=>`<button type="button" class="pcard" data-kl="${esc(k.kid)}"><b>${esc(k.firma)}</b><span class="pill">${esc(k.knr||'')}</span><small>${esc([k.plz,k.ort].filter(Boolean).join(' '))}${k.land?' · '+esc(k.land):''}</small></button>`).join('')}</div></div>`:''})()}
   <div class="card"><h2>Neuer Kunde</h2><p class="hint">Der Kunde ist die verantwortliche Person (Inverkehrbringer) – seine Daten stehen in der Spezifikation und in der CPNP-Meldung.</p>
    <div class="fields">${f('firma','Firma / Name',{req:1,ph:'Emanuel Fragrance'})}${f('strasse','Straße und Hausnummer',{req:1})}${f('ort','PLZ und Ort',{req:1})}${f('land','Land')}${f('telefon','Telefon')}${f('email','E-Mail')}
    <label class="f" for="nc_kuerzel"><span class="req">Kürzel für Produktnummern</span><input id="nc_kuerzel" data-nc="kuerzel" value="${esc(N.kuerzel||suggestKz(N.firma))}" maxlength="5"><small class="mark">Erste Nummer: ${esc(nextCode(N.kuerzel||suggestKz(N.firma)))}</small></label></div>
@@ -407,13 +412,20 @@ function bindNew(){const N=state.newCust;
   document.querySelectorAll('[data-nc]').forEach(i=>i.addEventListener('input',()=>{N[i.dataset.nc]=i.value;if(i.dataset.nc==='kuerzel')N.kuerzel=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'')}));
   const kz=$('#nc_kuerzel'),upd=()=>{const k=N.kuerzel||suggestKz(N.firma);if(kz&&document.activeElement!==kz)kz.value=k;const h=kz&&kz.parentNode.querySelector('.mark');if(h)h.textContent='Erste Nummer: '+nextCode(k)};
   const fi=$('#nc_firma');if(fi)fi.addEventListener('input',()=>{if(!N.kuerzelSet)N.kuerzel='';upd()});if(kz)kz.addEventListener('input',()=>{N.kuerzelSet=1;upd()});
+  document.querySelectorAll('[data-kl]').forEach(b=>b.onclick=()=>{const k=(state.kunden||[]).find(x=>x.kid===b.dataset.kl);if(!k)return;
+    state.newCust={firma:k.firma||'',strasse:k.strasse||'',ort:[k.plz,k.ort].filter(Boolean).join(' '),land:k.land||'Deutschland',telefon:k.mobil||'',email:k.email||'',kuerzel:'',kid:k.kid,knr:k.knr||''};render();const g=$('#ncGo');if(g)g.scrollIntoView({block:'center'})});
   document.querySelectorAll('[data-cust]').forEach(b=>b.onclick=()=>{const k=customers().find(x=>x.kuerzel===b.dataset.cust);if(k){const {at,n,...rest}=k;create(rest)}});
   $('#ncGo').onclick=e=>{const k={...N};delete k.kuerzelSet;k.kuerzel=(k.kuerzel||suggestKz(k.firma)).toUpperCase();
     if(!k.firma||!k.strasse||!k.ort){toast('Firma, Straße und PLZ/Ort eingeben');return}
     if(customers().some(c=>c.kuerzel===k.kuerzel&&c.firma.toLowerCase()!==k.firma.toLowerCase())){toast('Kürzel '+k.kuerzel+' gehört schon zu einem anderen Kunden');return}
     create(k)}}
+/* neuer Kunde beim Anlegen eines Produkts: automatisch in der Kundenliste speichern */
+async function keepKunde(pid,b){try{const K=b.kunde||{};if(K.kid||!K.firma)return;const n=x=>String(x||'').toLowerCase().trim();const ex=(state.kunden||[]).find(k=>n(k.firma)===n(K.firma));
+  let kid,knr;if(ex){kid=ex.kid;knr=ex.knr}else{const m=String(K.ort||'').match(/^(\d{4,5})\s+(.+)$/);knr=await FH.call('kunde_seq',{});
+    const r=await FH.db.collection('kunden').add({knr,firma:K.firma,rechtsform:'',anrede:'',vorname:'',nachname:'',position:'',strasse:K.strasse||'',plz:m?m[1]:'',ort:m?m[2]:(K.ort||''),land:K.land||'Deutschland',ust:'',email:K.email||'',mobil:K.telefon||'',marke:'',notiz:'',createdAt:Date.now(),updatedAt:Date.now()});kid=r.id}
+  const p=state.products.find(x=>x.id===pid);if(p){p.kunde={...p.kunde,kid,knr};save(p)}}catch(e){}}
 async function create(k){if(!state.db){toast('Speicher nicht verfügbar');return}const btn=$('#ncGo');if(btn){btn.disabled=true;btn.textContent='Wird angelegt…'}document.querySelectorAll('[data-cust]').forEach(b=>b.disabled=true);const b=blank();b.kunde={...b.kunde,...k};b.code=nextCode(k.kuerzel);b.doc.first=deDate();
-  try{const r=await state.db.collection('products').add(b);state.newCust=null;stack.length=1;stack.push({v:'produkt',id:r.id},{v:'kunde',id:r.id});render()}catch(e){toast('Anlegen fehlgeschlagen');render()}}
+  try{const r=await state.db.collection('products').add(b);state.newCust=null;keepKunde(r.id,b);stack.length=1;stack.push({v:'produkt',id:r.id},{v:'kunde',id:r.id});render()}catch(e){toast('Anlegen fehlgeschlagen');render()}}
 
 /* ---------- Produktübersicht ---------- */
 function stepDone(p,c,L,k){const bad=L.filter(x=>x.lvl==='bad'&&x.step===k).length;
@@ -439,7 +451,19 @@ const chkList=(L,k)=>{const x=L.filter(i=>!k||i.step===k);return `<div id="chkBo
 function refreshChecks(){const b=$('#chkBox'),p=curP();if(!b||!p)return;const k=b.dataset.k||'';b.outerHTML=chkList(checks(p,compute(p)),k)}
 
 /* 1 – Kunde und Produkt */
-function paneKunde(p,c,L){return `<div><h2>Kunde (verantwortliche Person)</h2><p class="hint">Diese Daten erscheinen in der Spezifikation und in der CPNP-Meldung.</p></div>
+function kundePick(p){const K=p.kunde||{};const list=(state.kunden||[]).slice().sort((a,b)=>String(a.firma).localeCompare(String(b.firma),'de'));
+  const n=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();const known=K.kid?list.find(k=>k.kid===K.kid):list.find(k=>n(k.firma)&&n(k.firma)===n(K.firma));
+  return `<div id="kPick" class="box"><div class="fields"><label class="f" for="kSel" style="grid-column:1/-1"><span>Kunde aus der Kundenliste</span><select id="kSel"><option value="">${list.length?'– Kunde wählen –':'– noch keine Kunden gespeichert –'}</option>${list.map(k=>`<option value="${esc(k.kid)}" ${known&&known.kid===k.kid?'selected':''}>${esc(k.firma)}${k.knr?' · '+esc(k.knr):''}${k.ort?' · '+esc(k.ort):''}</option>`).join('')}</select></label></div>
+   ${known?`<p class="hint" style="margin:0">Gespeicherter Kunde ${esc(known.knr||'')} – Änderungen am Kunden bitte im Bereich „Kunden“.</p>`:(K.firma?`<div><button class="btn sm" type="button" id="kSave">„${esc(K.firma)}“ in der Kundenliste speichern</button></div>`:'')}</div>`}
+function refreshKundePick(){const b=$('#kPick'),p=curP();if(!b||!p)return;b.outerHTML=kundePick(p);bindKundePick(p)}
+function bindKundePick(p){const sel=$('#kSel');if(sel)sel.onchange=()=>{const k=(state.kunden||[]).find(x=>x.kid===sel.value);if(!k)return;
+    p.kunde={...p.kunde,firma:k.firma||'',strasse:k.strasse||'',ort:[k.plz,k.ort].filter(Boolean).join(' '),land:k.land||'',telefon:k.mobil||'',email:k.email||'',kid:k.kid,knr:k.knr||''};
+    if(!p.marke&&k.marke)p.marke=k.marke;save(p);render()};
+  const sv=$('#kSave');if(sv)sv.onclick=async()=>{const K=p.kunde||{};sv.disabled=true;sv.textContent='Wird gespeichert…';
+    try{const m=String(K.ort||'').match(/^(\d{4,5})\s+(.+)$/);const knr=await FH.call('kunde_seq',{});
+      const data={knr,firma:K.firma||'',rechtsform:'',anrede:'',vorname:'',nachname:'',position:'',strasse:K.strasse||'',plz:m?m[1]:'',ort:m?m[2]:(K.ort||''),land:K.land||'Deutschland',ust:'',email:K.email||'',mobil:K.telefon||'',marke:p.marke||'',notiz:'',createdAt:Date.now(),updatedAt:Date.now()};
+      const r=await FH.db.collection('kunden').add(data);p.kunde={...p.kunde,kid:r.id,knr};save(p);toast('Kunde gespeichert · '+knr);render()}catch(e){toast('Speichern fehlgeschlagen: '+(e.message||e));sv.disabled=false}}}
+function paneKunde(p,c,L){return `<div><h2>Kunde (verantwortliche Person)</h2><p class="hint">Diese Daten erscheinen in der Spezifikation und in der CPNP-Meldung.</p></div>${kundePick(p)}
   <div class="fields">${field('kunde.firma','Firma / Name',{req:1})}${field('kunde.strasse','Straße und Hausnummer',{req:1})}${field('kunde.ort','PLZ und Ort',{req:1})}${field('kunde.land','Land')}${field('kunde.telefon','Telefon')}${field('kunde.email','E-Mail')}</div>
   <h3>Produkt</h3>
   <div class="fields">${field('code','Produktnummer',{ro:1,help:'automatisch vergeben, eindeutig'})}${field('marke','Marke / Handelsname des Kunden',{ph:(p.kunde||{}).firma||'',help:'leer = Firmenname des Kunden'})}${field('name','Produktname (wie auf dem Etikett)',{req:1,ph:p.code})}${field('typ','Produktart',{opts:TYPES})}
@@ -557,6 +581,7 @@ function paneCpnp(p,c){const K=p.kunde||{};const s=state.settings;
 
 /* ---------- Ereignisse ---------- */
 function bindPane(p,c,L){const pane=$('#pane');
+  if($('#kPick'))bindKundePick(p);
   pane.querySelectorAll('[data-path]').forEach(el=>{el.addEventListener('input',()=>{set(p,el.dataset.path,el.value);if(el.dataset.path==='cpnp.nr'){p.cpnp.at=el.value?Date.now():0;p.status=el.value?'registriert':(p.cpsr&&p.cpsr.fileId?'bewertet':p.status)}save(p)});el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae))refreshChecks();else render()},0))});
   const soft=el=>el.addEventListener('change',()=>setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==el&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#pane').contains(ae)){refreshChecks();pane.querySelectorAll('tr[data-row]').forEach(tr=>{const i=+tr.dataset.row,f=rowFlag(p,p.allergen.items[i]||{},i);tr.classList.toggle('flag',!!f);tr.title=f})}else render()},0));
   const i4=$('#ifra4');if(i4){i4.addEventListener('input',()=>{p.ifra.cats={...(p.ifra.cats||{}),'4':i4.value};p.allergen.checked=false;save(p)});soft(i4)}
@@ -935,12 +960,13 @@ async function pdfLabel(p,noDl){if(!window.jspdf){toast('PDF-Bibliothek nicht ge
   const blob=doc.output('blob');if(noDl)return{fn,blob};const u=URL.createObjectURL(blob);const el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Etikett erstellt');return{fn,blob}}
 
 /* ---------- Start der App ---------- */
-document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');document.getElementById('nv-kv').onclick=()=>navTo('kv');
+document.getElementById('nv-home').onclick=()=>navTo('home');document.getElementById('nv-neu').onclick=()=>{stack.length=1;go('neu')};document.getElementById('nv-einst').onclick=()=>navTo('einst');document.getElementById('nv-kv').onclick=()=>{if(window.FHKV&&view().v!=='kv')window.FHKV.toList();navTo('kv')};document.getElementById('nv-kd').onclick=()=>{if(window.FHKD&&view().v!=='kd')window.FHKD.toList();navTo('kd')};
 (async()=>{
   if(!await FH.login())return;
   const db=FH.db;state.db=db;render();
   db.doc('config/settings').onSnapshot(sn=>{if(sn.exists){const d=sn.data()||{};const o=JSON.parse(JSON.stringify(DEFAULT_SETTINGS));SET_KEYS.forEach(k=>{if(d[k]!==undefined&&d[k]!=='')o[k]=k==='alcohol'?{name:d.alcohol.name??o.alcohol.name,ethanolWW:d.alcohol.ethanolWW??o.alcohol.ethanolWW,denats:(d.alcohol.denats||o.alcohol.denats).map(x=>({name:x.name||'',cas:x.cas||'',pct:x.pct??''}))}:d[k]});state.settings=o;if(view().v!=='einst')render()}});
   loadShop();setInterval(()=>{if(document.visibilityState==='visible')loadShop()},120000);
+  db.collection('kunden').onSnapshot(qs=>{state.kunden=qs.docs.map(d=>({...d.data(),kid:d.id}));if(view().v==='kunde')refreshKundePick()},()=>{});
   db.collection('products').onSnapshot(qs=>{const local={};state.products.forEach(p=>local[p.id]=p);
     state.products=qs.docs.map(d=>({id:d.id,data:d.data()})).filter(x=>x.data&&x.data.kind==='cpsr').map(x=>state.pending[x.id]&&local[x.id]?local[x.id]:{...merge(blank(),x.data),id:x.id}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     const ae=document.activeElement;const typing=ae&&$('#view').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName);if(!typing)render()},e=>toast('Speicherfehler: '+e.code));

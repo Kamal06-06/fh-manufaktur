@@ -357,5 +357,10 @@ async function markSent(kanal,to){const kv=S.cur;kv.sent=(kv.sent||[]).concat([{
   const d=clone(kv);delete d.id;d.summe=summen(kv).brutto;try{await S.api.db.collection('kv').doc(kv.id).set(d);S.dirty=false}catch(e){S.api.toast(errMsg(e,'Status konnte nicht gespeichert werden'))}}
 async function b64(blob){const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
 
-window.FHKV={render,makePdf,summen,steuer,_state:S};
+/* von der Kundenliste aus: neuen KV für einen Kunden anlegen oder einen bestehenden öffnen */
+function newFor(k){const K=blankKunde();KFIELDS.forEach(f=>{if(k&&k[f]!==undefined)K[f]=k[f]});K.kid=k&&k.kid||'';S.cur=blankKV();S.cur.kunde=K;S.v='edit';S.dirty=true;S.err={};S.search='';S.modal=null}
+function openId(id){const x=S.kv.find(k=>k.id===id);if(!x)return false;S.cur=clone(x);S.v='edit';S.dirty=false;S.err={};S.modal=null;return true}
+function toList(){S.v='list';S.cur=null;S.modal=null}
+window.FHKV={render,makePdf,summen,steuer,newFor,openId,toList,_state:S,
+  lib:{FIRMA,EU,NON_EU,RECHTSFORM,ANREDE,KFIELDS,STAT,blankKunde,esc,norm,deD,deDT,iso,digits,mailOk,waNumber,font,b64,clone}};
 })();
