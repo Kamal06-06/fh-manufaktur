@@ -148,10 +148,10 @@ body.lg{padding-right:0!important}select{appearance:auto}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 @media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
-<link rel="stylesheet" href="kv.css?v=202612151601">
-<script src="config.js?v=202612151601"></script>
-<script src="kv.js?v=202612151601"></script>
-<script src="kd.js?v=202612151601"></script>
+<link rel="stylesheet" href="kv.css?v=202612151612">
+<script src="config.js?v=202612151612"></script>
+<script src="kv.js?v=202612151612"></script>
+<script src="kd.js?v=202612151612"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
@@ -349,7 +349,7 @@ function groupView(list){if(!state.loaded)return'<div class="empty"><p class="hi
     const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const done=c.items.every(p=>p.status==='registriert');const reg=c.items.filter(p=>p.cpnp&&p.cpnp.nr);const sentAt=reg.length&&reg.every(p=>p.kundeSent)?Math.min(...reg.map(p=>p.kundeSent.at)):0;const open=(state.q||state.fst)?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
     return`<details class="cust" data-cust-k="${esc(c.k)}" ${open?'open':''} style="border:1px solid ${done?'var(--ok)':'var(--line,#e5dfd4)'};${done?'border-left:6px solid var(--ok);':''}border-radius:12px;padding:10px 12px;background:${done?'var(--ok-soft)':'var(--card,#fff)'}">
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${done?'<b style="color:var(--ok);font-size:18px;margin-right:6px">✓</b>':''}<b style="font-size:15px">${esc(c.firma)}</b> <small class="hint">· Kürzel ${esc(c.k)}${c.ort?' · '+esc(c.ort):''}</small><br><small class="hint">${c.items.length} Produkt${c.items.length>1?'e':''}: ${parts.join(' · ')}</small></span>
-      <span class="cbar" style="margin:0;justify-content:flex-end">${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}<button type="button" class="btn sm sendk" data-kdl="${esc(c.k)}" title="Alle Dokumente dieses Kunden als ZIP">⤓ Alle Dokumente</button>${reg.length?`<button type="button" class="btn sm sendk ${sentAt?'':'primary'}" data-ksend="${esc(c.k)}">${sentAt?'✓ Unterlagen gesendet '+deDate(sentAt):'Unterlagen senden'}</button>`:''}</span></summary>
+      <span class="cbar" style="margin:0;justify-content:flex-end">${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}<button type="button" class="btn sm sendk" data-kdl="${esc(c.k)}" title="Alle Dokumente dieses Kunden als ZIP" ${state.busy['kdl'+c.k]?'disabled':''}>${state.busy['kdl'+c.k]?esc(state.busy['kdl'+c.k]):'⤓ Alle Dokumente'}</button>${reg.length?`<button type="button" class="btn sm sendk ${sentAt?'':'primary'}" data-ksend="${esc(c.k)}">${sentAt?'✓ Unterlagen gesendet '+deDate(sentAt):'Unterlagen senden'}</button>`:''}</span></summary>
       <div style="display:grid;gap:8px;margin-top:10px">${c.items.map(pcard).join('')}</div></details>`}).join('<div style="height:8px"></div>')}
 function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).length;const q=(state.q||'').toLowerCase();
   const list=P.filter(p=>(!q||[p.code,p.name,(p.kunde||{}).firma,p.oilName,p.cpnp&&p.cpnp.nr].join(' ').toLowerCase().includes(q))&&(!state.fst||p.status===state.fst));
@@ -361,8 +361,8 @@ function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).
   ${groupView(list)}`}
 function bindHome(){bindShop();$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();document.querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{state.fst=state.fst===b.dataset.fst?'':b.dataset.fst;render()});const fo=$('#fstOff');if(fo)fo.onclick=e=>{e.preventDefault();state.fst='';render()};
   document.querySelectorAll('[data-ksend]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();go('ksend',{k:b.dataset.ksend})});
-  document.querySelectorAll('[data-kdl]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(b.disabled)return;const kz=b.dataset.kdl;const L=state.products.filter(o=>o.kunde&&o.kunde.kuerzel===kz).sort((x,y)=>String(x.code).localeCompare(String(y.code),'de',{numeric:true}));const t0=b.textContent;b.disabled=true;
-    try{await docsZip(L,`${kz}_${String((L[0].kunde||{}).firma||'').replace(/[^\w.-]+/g,'_').slice(0,40)}_Dokumente.zip`,t=>b.textContent=t)}catch(err){toast('Download fehlgeschlagen: '+(err.message||err))}finally{b.disabled=false;b.textContent=t0}});const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
+  document.querySelectorAll('[data-kdl]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(b.disabled)return;const kz=b.dataset.kdl;const L=state.products.filter(o=>o.kunde&&o.kunde.kuerzel===kz).sort((x,y)=>String(x.code).localeCompare(String(y.code),'de',{numeric:true}));const K='kdl'+kz;if(state.busy[K])return;const upd=t=>{state.busy[K]=t;const x=document.querySelector(`[data-kdl="${kz}"]`);if(x){x.textContent=t;x.disabled=true}};upd('Wird vorbereitet…');
+    try{await docsZip(L,`${kz}_${fileSafe((L[0].kunde||{}).firma).slice(0,40)}_Dokumente.zip`,upd)}catch(err){toast('Download fehlgeschlagen: '+(err.message||err))}finally{delete state.busy[K];render()}});const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
 
 
 function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
@@ -972,12 +972,15 @@ function docList(o){const L=[];const fs=x=>String(x||'').replace(/[^\w.-]+/g,'_'
   L.push({k:'label',t:'Etikett',ok:true,get:async()=>{const r=await pdfLabel(o,true);if(!r)throw new Error('Etikett nicht möglich');return[{name:`Etikett_${o.code}.pdf`,data:new Uint8Array(await r.blob.arrayBuffer())}]}});
   L.push({k:'cpsr',t:'Sicherheitsbewertung (CPSR)',ok:!!(o.cpsr&&o.cpsr.fileId),get:async()=>[{name:`Sicherheitsbewertung_CPSR_${o.code}.pdf`,data:await driveBytes(o.cpsr.fileId)}]});
   return L}
+function fileSafe(x){return String(x||'').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[^\w.-]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'')}
 function saveFile(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type:type||'application/pdf'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000)}
 function docsCard(p){const D=docList(p);const busy=state.busy[p.id+'dl'];
   return `<div class="card"><div class="head"><div><h2>Dokumente</h2><p class="hint">Einzeln herunterladen oder alle zusammen als eine ZIP-Datei.</p></div><button class="btn primary" type="button" id="dlAll" ${busy?'disabled':''}>${busy?esc(busy):'Alle herunterladen (ZIP)'}</button></div>
    ${D.map(d=>`<div class="srow" style="align-items:center"><span style="flex:1"><b>${esc(d.t)}</b>${d.ok?'':'<small>noch nicht vorhanden</small>'}</span><button class="btn sm" type="button" data-dl="${d.k}" ${d.ok&&!busy?'':'disabled'}>Herunterladen</button></div>`).join('')}</div>`}
 async function docsZip(list,zipName,step){const files=[];const miss=[];const one=list.length===1;
-  for(const o of list){const dir=one?'':`${o.code}_${String(o.name||'').replace(/[^\w.-]+/g,'_')}/`;for(const d of docList(o)){if(!d.ok)continue;step&&step(`${o.code}: ${d.t}…`);try{(await d.get()).forEach(f=>files.push({name:dir+f.name,data:f.data}))}catch(e){miss.push(o.code+' '+d.t)}}}
+  let n=0;for(const o of list){n++;const dir=one?'':`${o.code}${o.name&&o.name!==o.code?'_'+fileSafe(o.name):''}/`;step&&step(`${o.code} wird geladen… (${n}/${list.length})`);
+    const res=await Promise.all(docList(o).filter(d=>d.ok).map(d=>d.get().then(fs=>({fs}),()=>({miss:o.code+' '+d.t}))));
+    res.forEach(r=>{if(r.miss)miss.push(r.miss);else r.fs.forEach(f=>files.push({name:dir+f.name,data:f.data}))})}
   if(!files.length)throw new Error('Keine Dokumente vorhanden');saveFile(zipName,zipStore(files),'application/zip');if(miss.length)toast('Nicht enthalten: '+miss.join(', '));else toast(files.length+' Dateien als ZIP gespeichert')}
 function bindDocs(p){const set=t=>{if(t)state.busy[p.id+'dl']=t;else delete state.busy[p.id+'dl'];render()};
   document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const d=docList(p).find(x=>x.k===b.dataset.dl);set(d.t+' wird geladen…');try{(await d.get()).forEach((f,i)=>setTimeout(()=>saveFile(f.name,f.data),i*600))}catch(e){toast('Download fehlgeschlagen: '+(e.message||e))}finally{set('')}});
@@ -1071,7 +1074,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
 })();
 })();
 </script>
-<script>const APP_V='202612151601';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+<script>const APP_V='202612151612';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 /* Neue Version automatisch laden – nie mit altem Stand arbeiten */
 (function(){const chk=async()=>{try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V){const busy=typeof state!=='undefined'&&state.busy&&Object.keys(state.busy).length;if(!busy)location.reload()}}catch(e){}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})()</script>
 </body>
