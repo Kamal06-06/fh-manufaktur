@@ -148,10 +148,10 @@ body.lg{padding-right:0!important}select{appearance:auto}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 @media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
-<link rel="stylesheet" href="kv.css?v=202612151519">
-<script src="config.js?v=202612151519"></script>
-<script src="kv.js?v=202612151519"></script>
-<script src="kd.js?v=202612151519"></script>
+<link rel="stylesheet" href="kv.css?v=202612151601">
+<script src="config.js?v=202612151601"></script>
+<script src="kv.js?v=202612151601"></script>
+<script src="kd.js?v=202612151601"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
@@ -349,7 +349,7 @@ function groupView(list){if(!state.loaded)return'<div class="empty"><p class="hi
     const errs=c.items.filter(p=>p.cpsr&&p.cpsr.check&&!p.cpsr.check.ok).length;const done=c.items.every(p=>p.status==='registriert');const reg=c.items.filter(p=>p.cpnp&&p.cpnp.nr);const sentAt=reg.length&&reg.every(p=>p.kundeSent)?Math.min(...reg.map(p=>p.kundeSent.at)):0;const open=(state.q||state.fst)?true:(state.openCust[c.k]!==undefined?state.openCust[c.k]:false);
     return`<details class="cust" data-cust-k="${esc(c.k)}" ${open?'open':''} style="border:1px solid ${done?'var(--ok)':'var(--line,#e5dfd4)'};${done?'border-left:6px solid var(--ok);':''}border-radius:12px;padding:10px 12px;background:${done?'var(--ok-soft)':'var(--card,#fff)'}">
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${done?'<b style="color:var(--ok);font-size:18px;margin-right:6px">✓</b>':''}<b style="font-size:15px">${esc(c.firma)}</b> <small class="hint">· Kürzel ${esc(c.k)}${c.ort?' · '+esc(c.ort):''}</small><br><small class="hint">${c.items.length} Produkt${c.items.length>1?'e':''}: ${parts.join(' · ')}</small></span>
-      <span class="cbar" style="margin:0;justify-content:flex-end">${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}${reg.length?`<button type="button" class="btn sm sendk ${sentAt?'':'primary'}" data-ksend="${esc(c.k)}">${sentAt?'✓ Unterlagen gesendet '+deDate(sentAt):'Unterlagen senden'}</button>`:''}</span></summary>
+      <span class="cbar" style="margin:0;justify-content:flex-end">${errs?`<span class="pill bad">${errs} Bewertung${errs>1?'en':''} fehlerhaft</span>`:done?'<span class="pill ok">✓ Abgeschlossen</span>':''}<button type="button" class="btn sm sendk" data-kdl="${esc(c.k)}" title="Alle Dokumente dieses Kunden als ZIP">⤓ Alle Dokumente</button>${reg.length?`<button type="button" class="btn sm sendk ${sentAt?'':'primary'}" data-ksend="${esc(c.k)}">${sentAt?'✓ Unterlagen gesendet '+deDate(sentAt):'Unterlagen senden'}</button>`:''}</span></summary>
       <div style="display:grid;gap:8px;margin-top:10px">${c.items.map(pcard).join('')}</div></details>`}).join('<div style="height:8px"></div>')}
 function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).length;const q=(state.q||'').toLowerCase();
   const list=P.filter(p=>(!q||[p.code,p.name,(p.kunde||{}).firma,p.oilName,p.cpnp&&p.cpnp.nr].join(' ').toLowerCase().includes(q))&&(!state.fst||p.status===state.fst));
@@ -360,7 +360,9 @@ function viewHome(){const P=state.products;const n=k=>P.filter(p=>p.status===k).
   ${P.length>4?`<label class="f" for="hq"><span>Suchen</span><input id="hq" value="${esc(state.q||'')}" placeholder="Produktnummer, Name, Kunde, Duftöl"></label>`:''}
   ${groupView(list)}`}
 function bindHome(){bindShop();$('#hNew').onclick=()=>go('neu');document.querySelectorAll('details.cust').forEach(d=>d.addEventListener('toggle',()=>{state.openCust=state.openCust||{};state.openCust[d.dataset.custK]=d.open}));const bu=$('#bulkUp');if(bu)bu.onchange=async()=>{const fs=[...bu.files];bu.value='';if(fs.length)await bulkImport(fs)};const bc=$('#bulkClose');if(bc)bc.onclick=()=>{state.bulkRes=null;render()};bindCommon();document.querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{state.fst=state.fst===b.dataset.fst?'':b.dataset.fst;render()});const fo=$('#fstOff');if(fo)fo.onclick=e=>{e.preventDefault();state.fst='';render()};
-  document.querySelectorAll('[data-ksend]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();go('ksend',{k:b.dataset.ksend})});const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
+  document.querySelectorAll('[data-ksend]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();go('ksend',{k:b.dataset.ksend})});
+  document.querySelectorAll('[data-kdl]').forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(b.disabled)return;const kz=b.dataset.kdl;const L=state.products.filter(o=>o.kunde&&o.kunde.kuerzel===kz).sort((x,y)=>String(x.code).localeCompare(String(y.code),'de',{numeric:true}));const t0=b.textContent;b.disabled=true;
+    try{await docsZip(L,`${kz}_${String((L[0].kunde||{}).firma||'').replace(/[^\w.-]+/g,'_').slice(0,40)}_Dokumente.zip`,t=>b.textContent=t)}catch(err){toast('Download fehlgeschlagen: '+(err.message||err))}finally{b.disabled=false;b.textContent=t0}});const q=$('#hq');if(q)q.oninput=()=>{state.q=q.value;clearTimeout(state.qT);state.qT=setTimeout(()=>{render();const x=$('#hq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)}}
 
 
 function shopNote(p){const S=p.shop;if(!S)return'';const L=[];
@@ -460,8 +462,9 @@ function viewProduct(p,c,L){const s=STATUS[p.status]||STATUS.entwurf;
     senden:p.sent?`gesendet am ${deDate(p.sent.at)} (Rev. ${esc(p.sent.rev||'1')})`:'noch nicht gesendet',bewertung:p.cpsr&&p.cpsr.fileId?`abgelegt am ${deDate(p.cpsr.at)}`:'noch keine Bewertung',cpnp:p.cpnp&&p.cpnp.nr?`Nr. ${esc(p.cpnp.nr)}`:(p.cpsr&&p.cpsr.fileId?'bereit zur Meldung':'erst nach der Bewertung')};
   return `<div class="card"><div class="head"><div><h2>${esc(p.code)} · ${esc(p.name||'ohne Namen')}</h2><p class="hint">${p.marke?'Marke '+esc(p.marke)+' · ':''}${esc((p.kunde||{}).firma||'')} · ${esc(p.typ)}</p></div><span class="pill ${s.c}">${s.t}</span></div>${shopNote(p)}</div>
   <div class="home">${STEPS.map((x,i)=>{const d=stepDone(p,c,L,x.k);const lock=(x.k==='cpnp'&&!(p.cpsr&&p.cpsr.fileId));return `<button class="tile ${d?'done':''}" type="button" data-step="${x.k}" ${lock?'disabled':''}><span class="ic">${d?'✓':i+1}</span><span class="tt"><b>${x.t}</b><span>${sub[x.k]}</span></span></button>`}).join('')}</div>
+  ${docsCard(p)}
   ${(FH.me.admin||(p.status||'entwurf')==='entwurf')?'<div id="delZone"><button class="btn danger sm" type="button" id="btnDel">Produkt löschen</button></div>':''}`}
-function bindProduct(p){document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step,{id:p.id}));
+function bindProduct(p){document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step,{id:p.id}));bindDocs(p);
   const del=$('#btnDel');if(del)del.onclick=()=>{$('#delZone').innerHTML=`<div class="confirm">„${esc(p.code)} ${esc(p.name)}“ endgültig löschen? <button class="btn sm danger" type="button" id="delYes">Ja, löschen</button><button class="btn sm" type="button" id="delNo">Abbrechen</button></div>`;
     $('#delNo').onclick=render;$('#delYes').onclick=async()=>{try{await state.db.collection('products').doc(p.id).delete();toast('Gelöscht');home()}catch(e){toast('Löschen fehlgeschlagen: '+(e.message||e.code||e))}}}}
 
@@ -962,6 +965,23 @@ function zipStore(files){const crcT=(()=>{const t=new Uint32Array(256);for(let n
     const ce=new DataView(new ArrayBuffer(46));ce.setUint32(0,0x02014b50,true);ce.setUint16(4,20,true);ce.setUint16(6,20,true);ce.setUint16(8,0x0800,true);ce.setUint16(12,dt,true);ce.setUint16(14,dd,true);ce.setUint32(16,c,true);ce.setUint32(20,data.length,true);ce.setUint32(24,data.length,true);ce.setUint16(28,nm.length,true);ce.setUint32(42,off,true);cen.push(new Uint8Array(ce.buffer),nm);off+=30+nm.length+data.length}
   const cs=cen.reduce((a,x)=>a+x.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
 async function driveBytes(id){const r=await FH.call('drive_download',{fileId:id},2);const b=atob((r&&(r.content||r.data))||'');const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);if(!u.length)throw new Error('leer');return u}
+/* ---------- Dokumente herunterladen: einzeln oder alle als ZIP ---------- */
+function docList(o){const L=[];const fs=x=>String(x||'').replace(/[^\w.-]+/g,'_');
+  L.push({k:'cert',t:'Duftöl-Zertifikate (IFRA / Allergene / SDB)',ok:!!(o.factoryCode||o.expertCert||o.certSrc),get:async()=>{let cl=await oilCertFiles(o);if(!cl.length&&o.certSrc&&o.certSrc.id)cl=[['',o.certSrc.id]];if(!cl.length)throw new Error('kein Zertifikat');const out=[];for(const [lg,id] of cl)out.push({name:`Duftoel_Zertifikate_${o.code}${lg?'_'+lg:''}.pdf`,data:await driveBytes(id)});return out}});
+  L.push({k:'spec',t:'Produktspezifikation',ok:true,get:async()=>{const r=await pdfSpec(o,true,true);return[{name:`Produktspezifikation_${o.code}_Rev${(o.doc&&o.doc.revNo)||'1'}.pdf`,data:new Uint8Array(await r.blob.arrayBuffer())}]}});
+  L.push({k:'label',t:'Etikett',ok:true,get:async()=>{const r=await pdfLabel(o,true);if(!r)throw new Error('Etikett nicht möglich');return[{name:`Etikett_${o.code}.pdf`,data:new Uint8Array(await r.blob.arrayBuffer())}]}});
+  L.push({k:'cpsr',t:'Sicherheitsbewertung (CPSR)',ok:!!(o.cpsr&&o.cpsr.fileId),get:async()=>[{name:`Sicherheitsbewertung_CPSR_${o.code}.pdf`,data:await driveBytes(o.cpsr.fileId)}]});
+  return L}
+function saveFile(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type:type||'application/pdf'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000)}
+function docsCard(p){const D=docList(p);const busy=state.busy[p.id+'dl'];
+  return `<div class="card"><div class="head"><div><h2>Dokumente</h2><p class="hint">Einzeln herunterladen oder alle zusammen als eine ZIP-Datei.</p></div><button class="btn primary" type="button" id="dlAll" ${busy?'disabled':''}>${busy?esc(busy):'Alle herunterladen (ZIP)'}</button></div>
+   ${D.map(d=>`<div class="srow" style="align-items:center"><span style="flex:1"><b>${esc(d.t)}</b>${d.ok?'':'<small>noch nicht vorhanden</small>'}</span><button class="btn sm" type="button" data-dl="${d.k}" ${d.ok&&!busy?'':'disabled'}>Herunterladen</button></div>`).join('')}</div>`}
+async function docsZip(list,zipName,step){const files=[];const miss=[];const one=list.length===1;
+  for(const o of list){const dir=one?'':`${o.code}_${String(o.name||'').replace(/[^\w.-]+/g,'_')}/`;for(const d of docList(o)){if(!d.ok)continue;step&&step(`${o.code}: ${d.t}…`);try{(await d.get()).forEach(f=>files.push({name:dir+f.name,data:f.data}))}catch(e){miss.push(o.code+' '+d.t)}}}
+  if(!files.length)throw new Error('Keine Dokumente vorhanden');saveFile(zipName,zipStore(files),'application/zip');if(miss.length)toast('Nicht enthalten: '+miss.join(', '));else toast(files.length+' Dateien als ZIP gespeichert')}
+function bindDocs(p){const set=t=>{if(t)state.busy[p.id+'dl']=t;else delete state.busy[p.id+'dl'];render()};
+  document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const d=docList(p).find(x=>x.k===b.dataset.dl);set(d.t+' wird geladen…');try{(await d.get()).forEach((f,i)=>setTimeout(()=>saveFile(f.name,f.data),i*600))}catch(e){toast('Download fehlgeschlagen: '+(e.message||e))}finally{set('')}});
+  const a=$('#dlAll');if(a)a.onclick=async()=>{try{await docsZip([p],`${p.code}_Dokumente.zip`,t=>{state.busy[p.id+'dl']=t;const x=$('#dlAll');if(x)x.textContent=t})}catch(e){toast('Download fehlgeschlagen: '+(e.message||e))}finally{set('')}}}
 async function oilCertFiles(o){const fc=String(o.factoryCode||'').trim();const out=[];
   if(fc){try{const reg=await FH.call('cert_lookup',{code:fc},2);if(reg&&reg.en&&reg.en.id)out.push(['EN',reg.en.id]);if(reg&&reg.de&&reg.de.id)out.push(['DE',reg.de.id])}catch(e){}}
   if(!out.length&&o.expertCert&&o.expertCert.id)out.push(['',o.expertCert.id]);return out}
@@ -1051,7 +1071,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
 })();
 })();
 </script>
-<script>const APP_V='202612151519';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+<script>const APP_V='202612151601';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 /* Neue Version automatisch laden – nie mit altem Stand arbeiten */
 (function(){const chk=async()=>{try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V){const busy=typeof state!=='undefined'&&state.busy&&Object.keys(state.busy).length;if(!busy)location.reload()}}catch(e){}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})()</script>
 </body>
