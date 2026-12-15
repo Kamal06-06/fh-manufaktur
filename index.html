@@ -148,10 +148,10 @@ body.lg{padding-right:0!important}select{appearance:auto}
 tr.mute td{color:var(--muted)}tr.flag td{background:var(--bad-soft)}tr.flag input,input.flagin{border-color:var(--bad)!important;color:var(--bad)}tr.flagnote td{background:var(--bad-soft);color:var(--bad);font-size:12.5px;padding:2px 10px 8px}pre.mail{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
 @media (max-width:520px){.home{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 @media (max-width:899px){#appnav{grid-template-columns:repeat(5,1fr)}.nv .lgt{display:none}}@media (min-width:900px){.nv .sht{display:none}}</style>
-<link rel="stylesheet" href="kv.css?v=202612012321">
-<script src="config.js?v=202612012321"></script>
-<script src="kv.js?v=202612012321"></script>
-<script src="kd.js?v=202612012321"></script>
+<link rel="stylesheet" href="kv.css?v=202612151519">
+<script src="config.js?v=202612151519"></script>
+<script src="kv.js?v=202612151519"></script>
+<script src="kd.js?v=202612151519"></script>
 </head>
 <body>
 <nav id="appnav" aria-label="Navigation">
@@ -515,7 +515,7 @@ function paneOel(p,c,L){const d=state.drive[p.id]||{};const busy=state.busy[p.id
   <h3>Allergene im Duftöl</h3>
   <div class="tblwrap"><table><thead><tr><th>Stoff</th><th>CAS</th><th class="n">% im Öl</th><th></th></tr></thead><tbody>${(p.allergen.items||[]).map((a,i)=>{const fl=rowFlag(p,a,i);return `<tr data-row="${i}" class="${fl?'flag':''}" ${fl?`title="${esc(fl)}"`:''}><td><input data-al="${i}" data-f="name" value="${esc(a.name)}" style="min-width:230px"></td><td><input class="num" data-al="${i}" data-f="cas" value="${esc(a.cas)}" style="min-width:95px"></td><td><input class="num" data-al="${i}" data-f="pct" value="${esc(a.pct)}" style="min-width:70px"></td><td><button class="btn sm" type="button" data-alrm="${i}" aria-label="Zeile löschen">×</button></td></tr>${fl?`<tr class="flagnote"><td colspan="4">${esc(fl)}</td></tr>`:''}`}).join('')||'<tr><td colspan="4" class="mark">Noch keine Werte – Duftöl wählen oder Zertifikat hochladen.</td></tr>'}</tbody></table></div>
   <div><button class="btn sm" type="button" id="alAdd">+ Zeile</button> <span class="mark">${(p.allergen.items||[]).length} Stoffe${p.allergen.date?' · Stand '+esc(p.allergen.date):''}</span></div>
-  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="alOk" ${p.allergen.checked?'checked':''}>IFRA-Grenzwert und alle Allergenwerte mit dem Original-Zertifikat verglichen</label>${chkList(L,'oel')}`}
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="alOk" ${p.allergen.checked&&(p.allergen.items||[]).length?'checked':''} ${(p.allergen.items||[]).length?'':'disabled title="Erst die Allergenerklärung laden"'}>IFRA-Grenzwert und alle Allergenwerte mit dem Original-Zertifikat verglichen</label>${chkList(L,'oel')}`}
 
 /* 3 – Rezeptur */
 function paneRezeptur(p,c,L){const A=state.settings.alcohol||{};
@@ -649,6 +649,9 @@ async function downloadDrive(f){const r=await FH.call('drive_download',{fileId:f
 function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('Kopiert')).catch(()=>toast('Kopieren nicht möglich – Text markieren'))}
 
 /* ---------- Duftöl: Codeliste, Zertifikate aus Drive, Upload ---------- */
+/* Duftöl erkennen: Werks-Nr., Artikelcode (auch im Dateinamen/Produktnamen) oder Handelsname */
+function matchOil(texts){const C=state.codes||[];const T=texts.filter(Boolean).map(t=>String(t).toUpperCase());if(!T.length)return null;
+  return C.find(c=>c.fc&&T.some(t=>t===c.fc||new RegExp('(^|\\D)'+c.fc+'(\\D|$)').test(t)))||C.find(c=>T.some(t=>t.includes(c.code.toUpperCase())))||C.find(c=>T.some(t=>t.replace(/\.PDF$/,'').trim()===c.name.toUpperCase()))||null}
 async function loadCodes(){try{const r=await FH.call('sheet_get',{spreadsheetId:CODES_SHEET,range:'C2:E3000'},3);const vals=(r&&r.values)||[];
   state.codes=vals.map(v=>({name:String(v[0]||'').trim(),code:String(v[1]||'').trim(),fc:String(v[2]||'').trim()})).filter(x=>x.name&&x.code);state.codesErr=''}
   catch(e){state.codesErr='Codeliste nicht lesbar: '+(e.message||e)}if(view().v==='oel')render()}
@@ -741,8 +744,8 @@ async function readCert(p,src,key,o={}){setBusy(key,'Liest Zertifikat (IFRA, All
   Object.assign(p.sds,{date:M.sds.date,appearance:M.sds.appearance,fileId:src.id,fileName:src.title,fileUrl:src.url||''});
   p.certSrc={id:src.id,title:src.title,url:src.url||''};p.certRead={at:Date.now(),twice:!!(A&&B),diffs,product:M.product,fh:M.fh,file:src.id};
   if(o.upload){const code=M.product.code;
-    if(!oilRef(p)&&code){if(!state.codes)await loadCodes();const x=(state.codes||[]).find(c=>c.fc===code);
-      if(x)Object.assign(p,{oilName:x.name+(/-PQ-SH$/i.test(x.code)?' (Premium)':''),oilCode:x.code,factoryCode:x.fc});else Object.assign(p,{oilName:M.product.name||('Duftöl '+code),factoryCode:/^\d{5,}$/.test(code)?code:''})}
+    if(!oilRef(p)){if(!state.codes)await loadCodes();const x=matchOil([code,M.product.name,src.title]);
+      if(x)Object.assign(p,{oilName:x.name+(/-PQ-SH$/i.test(x.code)?' (Premium)':''),oilCode:x.code,factoryCode:x.fc});else if(code)Object.assign(p,{oilName:M.product.name||('Duftöl '+code),factoryCode:/^\d{5,}$/.test(code)?code:'',oilCode:/[A-Z].*-SH$/i.test(code)?code.toUpperCase():''})}
     if(M.fh&&!p.expertCert)p.expertCert={id:src.id,url:src.url||'',name:src.title}}
   save(p);
   const miss=[!M.ifra.found&&'IFRA',!M.allergen.found&&'Allergene'].filter(Boolean);const iss=certIssues(p).list;
@@ -1048,7 +1051,7 @@ document.getElementById('nv-home').onclick=()=>navTo('home');document.getElement
 })();
 })();
 </script>
-<script>const APP_V='202612012321';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+<script>const APP_V='202612151519';if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 /* Neue Version automatisch laden – nie mit altem Stand arbeiten */
 (function(){const chk=async()=>{try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V){const busy=typeof state!=='undefined'&&state.busy&&Object.keys(state.busy).length;if(!busy)location.reload()}}catch(e){}};setInterval(chk,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})()</script>
 </body>
